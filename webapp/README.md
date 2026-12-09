@@ -1,6 +1,6 @@
 # Koha OfflinePlus web app
 
-The app at https://koha.pro/offlineplus. Staff drop in a KohaPlus export (from the Koha plugin or
+The app at https://koha.pro/offlineplus, which redirects to its own virtual server (e.g. https://offline.koha.pro). Staff drop in a KohaPlus export (from the Koha plugin or
 the weekly email), circulate while Koha is down, and download a transactions file for the plugin.
 
 - `server/` Rust (axum + sqlx) API and static file server, PostgreSQL storage.
@@ -48,3 +48,17 @@ cd webapp/ui && npm install && npm run dev      # proxies /api to :8080
 cargo test            # in server/
 npm test              # in ui/
 ```
+
+## Deploying next to Koha.pro
+
+Virtualmin Podman won't put two public web recipes at the root of one virtual server, so OfflinePlus
+runs on its own virtual server (e.g. `offline.koha.pro`) with `BASE_PATH=/`. To keep the
+`koha.pro/offlineplus` address that the plugin shows, add this to the koha.pro Apache config
+(both the port 80 and 443 VirtualHosts), above its existing `ProxyPass` lines:
+
+```apache
+ProxyPass /offlineplus !
+Redirect 302 /offlineplus https://offline.koha.pro/
+```
+
+Then `sudo apachectl configtest && sudo systemctl reload apache2` (or `httpd` on RHEL-family systems).
