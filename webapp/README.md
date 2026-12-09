@@ -49,16 +49,7 @@ cargo test            # in server/
 npm test              # in ui/
 ```
 
-## Deploying next to Koha.pro
+## Deploying
 
 Virtualmin Podman won't put two public web recipes at the root of one virtual server, so OfflinePlus
-runs on its own virtual server (e.g. `offlineplus.koha.pro`) with `BASE_PATH=/`. To keep the
-`koha.pro/offlineplus` address that the plugin shows, add this to the koha.pro Apache config
-(both the port 80 and 443 VirtualHosts), above its existing `ProxyPass` lines:
-
-```apache
-ProxyPass /offlineplus !
-Redirect 302 /offlineplus https://offlineplus.koha.pro/
-```
-
-Then `sudo apachectl configtest && sudo systemctl reload apache2` (or `httpd` on RHEL-family systems).
+runs on its own virtual server (`offlineplus.koha.pro`) with `BASE_PATH=/`.
