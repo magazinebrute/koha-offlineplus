@@ -156,7 +156,7 @@ sub check_transactions_doc {
     my @err;
     return ('Not a JSON object.') unless ref $doc eq 'HASH';
     if ( ( $doc->{format} // '' ) eq $EXPORT_FORMAT ) {
-        return ('This is an export file. Import takes the transactions file that the web app downloads.');
+        return ('This is an export file. Import takes the transactions file from your offline circulation app.');
     }
     push @err, 'Unknown file format.' unless ( $doc->{format} // '' ) eq $TX_FORMAT;
     push @err, 'This file was made by a newer version of OfflinePlus. Please update the plugin.'

@@ -63,14 +63,13 @@
       <section class="kp-card">
         <h2><span class="kp-num">2</span> Export for offline use</h2>
         <p>Downloads a compressed KohaPlus file with this library's patrons, items, and fines and fees.
-          Load it in the web app[% IF web_url %] at <a href="[% web_url | url %]" target="_blank" rel="noopener">[% web_url | html %]</a>[% END %].
-          The web server keeps the data for 7 days.</p>
+          Load it into your offline circulation app.</p>
         <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>Export KohaPlus file</button>
       </section>
 
       <section class="kp-card">
         <h2><span class="kp-num">3</span> Import offline work</h2>
-        <p>Upload the transactions file from each workstation, all at once if you like. Anything already imported is skipped.
+        <p>Upload the transactions file from each offline workstation, all at once if you like. Anything already imported is skipped.
           Koha's older <code>.koc</code> files work too.</p>
         <label for="files" class="sr-only">Transactions files</label>
         <input type="file" name="files" id="files" multiple accept=".json,.gz,.koc,application/json,application/gzip">

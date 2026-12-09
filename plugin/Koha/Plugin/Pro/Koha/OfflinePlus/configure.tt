@@ -79,10 +79,7 @@
     </section>
 
     <section class="kp-card">
-      <h2>Web app</h2>
-      <p><label for="web_url">Web app address</label><br>
-        <input type="url" id="web_url" name="web_url" value="[% web_url | html %]" placeholder="https://offline.example.org" size="50"></p>
-      <p class="kp-hint">Shown on the tool page and in the weekly email.</p>
+      <h2>Old .koc files</h2>
       <p><label for="koc_loan_days">Loan period for imported .koc checkouts (days)</label><br>
         <input type="number" id="koc_loan_days" name="koc_loan_days" value="[% koc_loan_days | html %]" min="1" max="365"></p>
       <p class="kp-hint">Koha's old .koc files carry no due date. KohaPlus files carry their own.</p>

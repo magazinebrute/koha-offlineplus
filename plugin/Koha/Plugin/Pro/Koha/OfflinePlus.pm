@@ -23,7 +23,7 @@ our $metadata = {
     minimum_version => '24.05.00.000',
     maximum_version => undef,
     version         => $VERSION,
-    description     => 'Offline circulation made simple: export a branch for the OfflinePlus web app, '
+    description     => 'Offline circulation made simple: export a branch for offline circulation, '
         . 'import what staff did offline, and email a fresh export every week.',
 };
 
@@ -89,7 +89,6 @@ sub _tool_page {
         %vars,
         libraries => [ Koha::Libraries->search( {}, { order_by => 'branchname' } )->as_list ],
         serials   => \%serials,
-        web_url   => $self->retrieve_data('web_url') // '',
         version   => $VERSION,
     );
     $self->output_html( $template->output );
@@ -115,7 +114,6 @@ sub configure {
         my $loan = $cgi->param('koc_loan_days') // 14;
         $self->store_data( {
             schedules     => encode_json( \@schedules ),
-            web_url       => scalar( $cgi->param('web_url') ) // '',
             koc_loan_days => ( $loan =~ /^\d+$/ && $loan > 0 ? $loan : 14 ),
         } );
         if ( ( $cgi->param('send_now') // '' ) =~ /^(\w+)$/ ) {
@@ -142,7 +140,6 @@ sub _configure_page {
         libraries     => [ Koha::Libraries->search( {}, { order_by => 'branchname' } )->as_list ],
         schedules     => \%schedules,
         weekdays      => [ map { { value => $_ + 1, name => $WEEKDAYS[$_] } } 0 .. 6 ],
-        web_url       => $self->retrieve_data('web_url') // '',
         koc_loan_days => $self->retrieve_data('koc_loan_days') || 14,
         log           => $log,
     );
@@ -171,7 +168,6 @@ sub _email_export {
     my ( $self, $s ) = @_;
     my $export  = Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $s->{branchcode} );
     my $branch  = $export->{doc}{branch}{name};
-    my $web_url = $self->retrieve_data('web_url') || 'the Koha OfflinePlus web app';
     my $expires = substr( $export->{expires_at}, 0, 10 );
 
     my $email = Koha::Email->create( {
@@ -181,11 +177,11 @@ sub _email_export {
         text_body => <<"END",
 Here is this week's Koha OfflinePlus file for $branch.
 
-Keep it somewhere staff can find it. If Koha goes down, open $web_url
-and drop the attached file onto the page to start circulating offline.
+Keep it somewhere staff can find it. If Koha goes down, load the attached
+file into your offline circulation app to keep checking items in and out.
 
 The file lists $export->{doc}{counts}{patrons} patrons and $export->{doc}{counts}{items} items.
-Once loaded, the web server keeps the data until $expires.
+The data in this file is valid until $expires.
 
 This file contains patron names and card numbers. Please do not forward it.
 END
