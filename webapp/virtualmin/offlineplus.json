@@ -52,7 +52,7 @@
                 {
                     "role": "application",
                     "suffix": "web",
-                    "image": "ghcr.io/magazinebrute/koha-offlineplus:latest",
+                    "image": "docker.io/texasman35/koha-offlineplus:latest",
                     "envs": [
                         "PORT=8080",
                         "BASE_PATH=/",
