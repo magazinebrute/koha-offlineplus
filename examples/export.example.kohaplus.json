@@ -1,0 +1,117 @@
+{
+  "format": "kohaplus-export",
+  "version": 1,
+  "serial": "kp-3f6c2a0e-8d1b-4c7e-9a52-1b0f6e4d9c21",
+  "access_key": "q3Vh9xL0bN7cR2tY5wZ8aD1fG4jK6mP0sU3vX6yB9eH",
+  "export_id": "9b2d4c1a-7e3f-4a6b-8c5d-2e1f0a9b8c7d",
+  "created_at": "2026-12-08T17:45:00-06:00",
+  "expires_at": "2026-12-15T17:45:00-06:00",
+  "generator": {
+    "name": "Koha OfflinePlus plugin",
+    "version": "0.1.0",
+    "koha_version": "25.11.00"
+  },
+  "library_name": "Centerville Library District",
+  "branch": {
+    "code": "CPL",
+    "name": "Centerville Public Library"
+  },
+  "timezone": "America/Chicago",
+  "rules": [
+    {
+      "patron_category": "*",
+      "item_type": "*",
+      "loan_period": 21,
+      "loan_unit": "days",
+      "max_checkouts": 30,
+      "renewals_allowed": 2
+    },
+    {
+      "patron_category": "*",
+      "item_type": "DVD",
+      "loan_period": 7,
+      "loan_unit": "days",
+      "max_checkouts": 5,
+      "renewals_allowed": 1
+    },
+    {
+      "patron_category": "CHILD",
+      "item_type": "*",
+      "loan_period": 21,
+      "loan_unit": "days",
+      "max_checkouts": 10,
+      "renewals_allowed": 2
+    }
+  ],
+  "patrons": [
+    {
+      "cardnumber": "21000000012345",
+      "borrowernumber": 1042,
+      "display_name": "Garcia, Maria",
+      "category": "ADULT",
+      "home_branch": "CPL",
+      "expiry_date": "2028-03-01",
+      "blocks": [],
+      "fines_total": "0.00",
+      "checkouts_count": 2
+    },
+    {
+      "cardnumber": "21000000067890",
+      "borrowernumber": 2210,
+      "display_name": "Nguyen, Sam",
+      "category": "CHILD",
+      "home_branch": "CPL",
+      "expiry_date": "2026-11-30",
+      "blocks": [
+        "expired"
+      ],
+      "fines_total": "3.50",
+      "checkouts_count": 0
+    }
+  ],
+  "items": [
+    {
+      "barcode": "31000000111111",
+      "itemnumber": 5501,
+      "biblionumber": 880,
+      "title": "The Wild Robot",
+      "author": "Brown, Peter",
+      "call_number": "J FIC BRO",
+      "item_type": "BOOK",
+      "status": "available",
+      "checked_out_to": null,
+      "due_date": null,
+      "hold_for": null
+    },
+    {
+      "barcode": "31000000222222",
+      "itemnumber": 5502,
+      "biblionumber": 912,
+      "title": "Planet Earth III",
+      "author": null,
+      "call_number": "DVD 508 PLA",
+      "item_type": "DVD",
+      "status": "checked_out",
+      "checked_out_to": "21000000012345",
+      "due_date": "2026-12-10",
+      "hold_for": null
+    },
+    {
+      "barcode": "31000000333333",
+      "itemnumber": 5503,
+      "biblionumber": 1004,
+      "title": "Lessons in Chemistry",
+      "author": "Garmus, Bonnie",
+      "call_number": "FIC GAR",
+      "item_type": "BOOK",
+      "status": "on_hold_shelf",
+      "checked_out_to": null,
+      "due_date": null,
+      "hold_for": "21000000067890"
+    }
+  ],
+  "counts": {
+    "patrons": 2,
+    "items": 3
+  }
+}

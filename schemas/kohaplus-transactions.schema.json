@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/magazinebrute/koha-offlineplus/schemas/kohaplus-transactions.schema.json",
+  "title": "KohaPlus transactions file",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "serial",
+    "export_id",
+    "branch",
+    "workstation",
+    "generated_at",
+    "generator",
+    "transactions",
+    "counts"
+  ],
+  "properties": {
+    "format": {
+      "const": "kohaplus-transactions"
+    },
+    "version": {
+      "const": 1
+    },
+    "serial": {
+      "$ref": "#/$defs/serial"
+    },
+    "export_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "branch": {
+      "$ref": "#/$defs/branch"
+    },
+    "workstation": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generator": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "transactions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/uuid"
+          },
+          "type": {
+            "enum": [
+              "checkout",
+              "return",
+              "renew",
+              "payment"
+            ]
+          },
+          "at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "cardnumber": {
+            "type": "string",
+            "minLength": 1
+          },
+          "barcode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "due_date": {
+            "$ref": "#/$defs/date"
+          },
+          "amount": {
+            "$ref": "#/$defs/money"
+          },
+          "override": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "patron_blocked",
+                "item_on_hold_for_other",
+                "unknown_barcode",
+                "unknown_patron",
+                "max_checkouts_reached",
+                "item_not_available"
+              ]
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "checkout"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "cardnumber",
+                "barcode",
+                "due_date"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "renew"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "cardnumber",
+                "barcode",
+                "due_date"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "return"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "barcode"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "payment"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "cardnumber",
+                "amount"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "checkout",
+        "return",
+        "renew",
+        "payment"
+      ],
+      "properties": {
+        "checkout": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "return": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renew": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "payment": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "money": {
+      "type": "string",
+      "pattern": "^-?\\d+\\.\\d{2}$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "serial": {
+      "type": "string",
+      "pattern": "^kp-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "branch": {
+      "type": "object",
+      "required": [
+        "code",
+        "name"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
