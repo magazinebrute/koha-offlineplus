@@ -16,19 +16,39 @@ jobs:
         with: { node-version: 22 }
       - run: cd webapp/ui && npm ci && npm test && npm run build
   image:
-    # Pushes to Docker Hub on version tags. Needs DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets.
+    # On version tags: always publishes to GitHub's registry (ghcr.io), and to Docker Hub
+    # too when the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets exist.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
         with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: env.HAS_DOCKERHUB == 'true'
+        uses: docker/login-action@v3
+        with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: tags
+        run: |
+          T="ghcr.io/magazinebrute/koha-offlineplus:latest,ghcr.io/magazinebrute/koha-offlineplus:${GITHUB_REF_NAME}"
+          if [ "$HAS_DOCKERHUB" = "true" ]; then
+            T="$T,docker.io/texasman35/koha-offlineplus:latest,docker.io/texasman35/koha-offlineplus:${GITHUB_REF_NAME}"
+          fi
+          echo "list=$T" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: webapp/Containerfile
           push: true
-          tags: docker.io/texasman35/koha-offlineplus:latest,docker.io/texasman35/koha-offlineplus:${{ github.ref_name }}
+          tags: ${{ steps.tags.outputs.list }}
+          labels: org.opencontainers.image.source=https://github.com/magazinebrute/koha-offlineplus
