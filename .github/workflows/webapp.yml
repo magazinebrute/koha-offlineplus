@@ -1,0 +1,34 @@
+name: webapp
+on:
+  push:
+    paths: ['webapp/**', 'examples/**', '.github/workflows/webapp.yml']
+  pull_request:
+    paths: ['webapp/**', 'examples/**']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cd webapp/server && cargo test --locked
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd webapp/ui && npm ci && npm test && npm run build
+  image:
+    # Pushes to Docker Hub on version tags. Needs DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: webapp/Containerfile
+          push: true
+          tags: docker.io/texasman35/koha-offlineplus:latest,docker.io/texasman35/koha-offlineplus:${{ github.ref_name }}
