@@ -1,4 +1,7 @@
-<p><img src="brand/offlineplus-logo-light.svg" alt="Koha OfflinePlus" width="420"></p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/offlineplus-logo-dark.svg">
+  <img src="brand/offlineplus-logo-light.svg" alt="Koha OfflinePlus" width="460">
+</picture>
 
 # Koha OfflinePlus
 
