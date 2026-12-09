@@ -13,7 +13,7 @@ use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.1.0';
+our $VERSION = '0.1.1';
 
 our $metadata = {
     name            => 'Koha OfflinePlus',
