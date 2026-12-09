@@ -29,7 +29,7 @@
       "at": "2026-12-09T09:14:02-06:00",
       "cardnumber": "21000000012345",
       "barcode": "31000000111111",
-      "due_date": "2026-12-30"
+      "due_date": "2026-12-23"
     },
     {
       "id": "2c3d4e5f-6a7b-4c8d-ae9f-1a2b3c4d5e6f",
@@ -37,7 +37,7 @@
       "at": "2026-12-09T10:40:55-06:00",
       "cardnumber": "21000000067890",
       "barcode": "31000000333333",
-      "due_date": "2026-12-30",
+      "due_date": "2026-12-23",
       "override": true,
       "warnings": [
         "patron_blocked"
@@ -48,7 +48,12 @@
       "type": "payment",
       "at": "2026-12-09T10:41:30-06:00",
       "cardnumber": "21000000067890",
-      "amount": "3.50"
+      "amount": "3.50",
+      "payment_type": "CASH",
+      "charge_ids": [
+        77012,
+        77140
+      ]
     }
   ],
   "counts": {

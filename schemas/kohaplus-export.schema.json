@@ -15,9 +15,9 @@
     "library_name",
     "branch",
     "timezone",
-    "rules",
     "patrons",
     "items",
+    "payment_types",
     "counts"
   ],
   "properties": {
@@ -72,49 +72,6 @@
       "type": "string",
       "minLength": 1
     },
-    "rules": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "patron_category",
-          "item_type",
-          "loan_period",
-          "loan_unit",
-          "max_checkouts",
-          "renewals_allowed"
-        ],
-        "properties": {
-          "patron_category": {
-            "type": "string"
-          },
-          "item_type": {
-            "type": "string"
-          },
-          "loan_period": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "loan_unit": {
-            "enum": [
-              "days",
-              "hours"
-            ]
-          },
-          "max_checkouts": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "renewals_allowed": {
-            "type": "integer",
-            "minimum": 0
-          }
-        }
-      }
-    },
     "patrons": {
       "type": "array",
       "items": {
@@ -128,7 +85,8 @@
           "expiry_date",
           "blocks",
           "fines_total",
-          "checkouts_count"
+          "checkouts_count",
+          "charges"
         ],
         "properties": {
           "cardnumber": {
@@ -176,6 +134,43 @@
           "checkouts_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "type",
+                "description",
+                "date",
+                "amount_outstanding",
+                "barcode"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "date": {
+                  "$ref": "#/$defs/date"
+                },
+                "amount_outstanding": {
+                  "$ref": "#/$defs/money"
+                },
+                "barcode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -275,6 +270,24 @@
         },
         "items": {
           "type": "integer"
+        }
+      }
+    },
+    "payment_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "description"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
         }
       }
     }

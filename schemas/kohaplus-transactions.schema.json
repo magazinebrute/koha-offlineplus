@@ -116,10 +116,25 @@
                 "item_on_hold_for_other",
                 "unknown_barcode",
                 "unknown_patron",
-                "max_checkouts_reached",
-                "item_not_available"
+                "item_not_available",
+                "payment_over_balance"
               ]
             }
+          },
+          "payment_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "charge_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "uniqueItems": true
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255
           }
         },
         "allOf": [
@@ -180,7 +195,8 @@
             "then": {
               "required": [
                 "cardnumber",
-                "amount"
+                "amount",
+                "payment_type"
               ]
             }
           }
