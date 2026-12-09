@@ -14,8 +14,8 @@ use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.1.2';
-our $APP_URL = 'https://koha.pro/offlineplus';
+our $VERSION = '0.1.3';
+our $APP_URL = 'https://offlineplus.koha.pro';
 
 our $metadata = {
     name            => 'Koha OfflinePlus',
