@@ -19,7 +19,7 @@ offline circulation tool with two parts:
 | Step | State |
 |---|---|
 | 1. File format | Draft: [docs/format.md](docs/format.md), [schemas](schemas), [examples](examples) |
-| 2. Koha plugin | Not started |
+| 2. Koha plugin | First version: [plugin/](plugin), not yet tested on a live Koha |
 | 3. Web app | Not started |
 | 4. Launch | Not started |
 
