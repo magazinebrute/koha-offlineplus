@@ -7,6 +7,8 @@ the weekly email), circulate while Koha is down, and download a transactions fil
 - `ui/` Svelte 5 single-page app.
 - `Containerfile` builds one ~21 MB image with both.
 - `virtualmin/offlineplus.json` the Virtualmin recipe: Postgres + this image.
+- `desktop/` the one-click Windows app: the same server and UI with a local SQLite file, in its own
+  window. See [desktop/README.md](desktop/README.md).
 
 ## How data is handled
 
@@ -45,7 +47,8 @@ Local development:
 ```sh
 cd webapp/server && DATABASE_URL=postgres://localhost/offlineplus COOKIE_SECURE=false STATIC_DIR=../ui/dist cargo run
 cd webapp/ui && npm install && npm run dev      # proxies /api to :8080
-cargo test            # in server/
+cargo test            # in server/ (PostgreSQL build)
+cargo test --no-default-features --features sqlite   # in server/ (desktop storage)
 npm test              # in ui/
 ```
 

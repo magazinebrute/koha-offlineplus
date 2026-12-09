@@ -72,11 +72,12 @@ impl FromRequestParts<AppState> for Session {
         }
         let row = sqlx::query(
             "SELECT export_id, serial, branch_code, branch_name, library_name, timezone, expires_at, counts
-             FROM datasets WHERE serial = $1 AND access_key_hash = $2 AND expires_at > now()
+             FROM datasets WHERE serial = $1 AND access_key_hash = $2 AND expires_at > $3
              ORDER BY created_at DESC LIMIT 1",
         )
         .bind(serial)
         .bind(format::sha256_hex(key))
+        .bind(Utc::now())
         .fetch_optional(&state.db)
         .await
         .map_err(internal)?
