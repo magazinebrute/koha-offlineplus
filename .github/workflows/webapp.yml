@@ -50,5 +50,10 @@ jobs:
           context: .
           file: webapp/Containerfile
           push: true
+          # Plain single-platform image: no attestation entries, which some image
+          # inspectors (e.g. Virtualmin Podman's architecture check) reject.
+          provenance: false
+          sbom: false
+          platforms: linux/amd64
           tags: ${{ steps.tags.outputs.list }}
           labels: org.opencontainers.image.source=https://github.com/magazinebrute/koha-offlineplus
