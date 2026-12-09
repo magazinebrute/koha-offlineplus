@@ -1,6 +1,6 @@
 # Koha OfflinePlus web app
 
-The app at https://koha.pro/offlineplus, which redirects to its own virtual server (e.g. https://offlineplus.koha.pro). Staff drop in a KohaPlus export (from the Koha plugin or
+The app at https://offlineplus.koha.pro. Staff drop in a KohaPlus export (from the Koha plugin or
 the weekly email), circulate while Koha is down, and download a transactions file for the plugin.
 
 - `server/` Rust (axum + sqlx) API and static file server, PostgreSQL storage.
