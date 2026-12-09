@@ -1,8 +1,8 @@
 <script>
   import { app, getLedger, record } from '../lib/store.svelte.js';
+  import PatronFind from '../lib/PatronFind.svelte';
   import { addDays, localYMD, prettyDate, money, checkoutWarnings, WARNING_TEXT, BLOCK_TEXT } from '../lib/circ.js';
 
-  let cardInput = $state('');
   let itemInput = $state('');
   let card = $state('');          // current patron card
   let accepted = $state(false);   // staff chose to go ahead despite a patron block
@@ -18,11 +18,8 @@
   let due = $derived(addDays(localYMD(), Number(app.settings.loanDays) || 14));
   let blocked = $derived(!!patron?.blocks?.length);
 
-  function findPatron(e) {
-    e.preventDefault();
-    const c = cardInput.trim();
-    if (!c) return;
-    card = c; cardInput = ''; accepted = false; done = []; confirm = null; message = '';
+  function findPatron(c) {
+    card = c; accepted = false; done = []; confirm = null; message = '';
     setTimeout(() => (blocked && !accepted ? null : itemEl?.focus()));
   }
 
@@ -32,7 +29,7 @@
     if (!b) return;
     itemInput = '';
     message = '';
-    if (!card) { message = 'Scan the patron card first.'; return; }
+    if (!card) { message = 'Find the patron first.'; return; }
     const item = getLedger().item(b);
     if (item?.checked_out_to === card) { confirm = { barcode: b, warnings: [], renew: true }; return; }
     const warnings = checkoutWarnings(getLedger(), card, b);
@@ -60,15 +57,7 @@
 
 <div class="cols">
   <section class="side">
-    <form class="panel" onsubmit={findPatron}>
-      <div>
-        <label class="big" for="card">Patron card</label>
-        <div class="scan">
-          <input id="card" bind:this={cardEl} bind:value={cardInput} placeholder="Scan or type a card number" autocomplete="off" autofocus />
-          <button class="btn">Find</button>
-        </div>
-      </div>
-    </form>
+    <div class="panel"><PatronFind id="card" bind:inputEl={cardEl} onpick={findPatron} /></div>
 
     {#if card}
       <div class="panel">
@@ -109,7 +98,7 @@
     <form onsubmit={scanItem}>
       <label class="big" for="item">Item barcode</label>
       <div class="scan">
-        <input id="item" bind:this={itemEl} bind:value={itemInput} placeholder={card ? 'Scan an item' : 'Scan a patron card first'} autocomplete="off" disabled={!card || (blocked && !accepted) || !!confirm} />
+        <input id="item" bind:this={itemEl} bind:value={itemInput} placeholder={card ? 'Scan an item' : 'Find a patron first'} autocomplete="off" disabled={!card || (blocked && !accepted) || !!confirm} />
         <button class="btn" disabled={!card || (blocked && !accepted) || !!confirm}>Add</button>
       </div>
     </form>

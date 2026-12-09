@@ -67,3 +67,14 @@ test('transactions file holds only this workstation', () => {
   assert.equal(f.transactions[0].seq, undefined);
   assert.equal(f.counts.return, 2);
 });
+
+test('find patrons by card or name', () => {
+  const l = new Ledger(exp);
+  assert.deepEqual(l.lookup(MARIA), { kind: 'card', card: MARIA });
+  assert.deepEqual(l.lookup('maria garcia'), { kind: 'card', card: MARIA });
+  assert.deepEqual(l.lookup('GARCÍA'), { kind: 'card', card: MARIA });
+  assert.deepEqual(l.lookup('99999'), { kind: 'card', card: '99999' }, 'unknown card still lends');
+  assert.equal(l.lookup('Zebediah').kind, 'none');
+  assert.equal(l.lookup('a').kind, 'pick');
+  assert.equal(l.lookup('   ').kind, 'empty');
+});

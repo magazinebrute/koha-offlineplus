@@ -45,6 +45,10 @@ export function uuid() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+function fold(s) {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 // Live state on top of the export: who has what, and what has been paid offline.
 export class Ledger {
   constructor(exportDoc) {
@@ -67,6 +71,31 @@ export class Ledger {
 
   patron(card) {
     return this.patrons.get(card) || null;
+  }
+
+  // Patrons whose name holds every word typed, in any order ("maria garcia" finds "Garcia, Maria").
+  searchName(query, limit = 25) {
+    const words = fold(query).split(/[\s,]+/).filter(Boolean);
+    if (!words.length) return [];
+    const out = [];
+    for (const p of this.patrons.values()) {
+      const name = fold(p.display_name || '');
+      if (words.every((w) => name.includes(w))) out.push(p);
+    }
+    out.sort((a, b) => (a.display_name || '').localeCompare(b.display_name || ''));
+    return out.slice(0, limit);
+  }
+
+  // What a typed or scanned value means: a card, a list of name matches, or nothing.
+  lookup(query) {
+    const q = query.trim();
+    if (!q) return { kind: 'empty' };
+    if (this.patrons.has(q)) return { kind: 'card', card: q };
+    if (!/\p{L}/u.test(q)) return { kind: 'card', card: q }; // unknown card; Koha matches it on import
+    const matches = this.searchName(q);
+    if (matches.length === 1) return { kind: 'card', card: matches[0].cardnumber };
+    if (!matches.length) return !/\s/.test(q) && /\d/.test(q) ? { kind: 'card', card: q } : { kind: 'none', query: q };
+    return { kind: 'pick', matches };
   }
 
   // Outstanding charges after offline payments, oldest first.

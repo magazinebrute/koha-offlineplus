@@ -1,8 +1,8 @@
 <script>
+  import PatronFind from '../lib/PatronFind.svelte';
   import { app, getLedger, record } from '../lib/store.svelte.js';
   import { money, cents, prettyDate, BLOCK_TEXT, WARNING_TEXT } from '../lib/circ.js';
 
-  let cardInput = $state('');
   let card = $state('');
   let picked = $state({});      // charge id -> true
   let amount = $state('');
@@ -19,10 +19,8 @@
   let amountCents = $derived(cents(amount));
   let valid = $derived(/^\d+(\.\d{1,2})?$/.test(amount.trim()) && amountCents > 0 && !!type);
 
-  function find(e) {
-    e.preventDefault();
-    card = cardInput.trim();
-    cardInput = '';
+  function find(c) {
+    card = c;
     done = '';
     confirmOver = false;
     const list = getLedger().charges(card);
@@ -61,13 +59,7 @@
 
 <div class="cols">
   <section class="panel wide">
-    <form onsubmit={find}>
-      <label class="big" for="fcard">Patron card</label>
-      <div class="scan">
-        <input id="fcard" bind:value={cardInput} placeholder="Scan or type a card number" autocomplete="off" autofocus />
-        <button class="btn">Find</button>
-      </div>
-    </form>
+    <PatronFind id="fcard" onpick={find} />
 
     {#if card}
       <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px">
