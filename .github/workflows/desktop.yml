@@ -3,6 +3,7 @@ name: desktop
 # Every run uploads it as a workflow artifact; version tags also attach it to the GitHub release.
 on:
   push:
+    branches: ['**']
     paths: ['webapp/**', '.github/workflows/desktop.yml']
     tags: ['v*']
   pull_request:
