@@ -63,7 +63,8 @@
       <section class="kp-card">
         <h2><span class="kp-num">2</span> Export for offline use</h2>
         <p>Downloads a compressed KohaPlus file with this library's patrons, items, and fines and fees.
-          Load it into your offline circulation app.</p>
+          To use it, open <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>
+          and drop the file onto the page.</p>
         <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>Export KohaPlus file</button>
       </section>
 

@@ -8,12 +8,14 @@ use JSON qw(decode_json encode_json);
 use Koha::DateUtils qw(dt_from_string);
 use Koha::Email;
 use Koha::Libraries;
+use Koha::SMTP::Servers;
 
 use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.1.1';
+our $VERSION = '0.1.2';
+our $APP_URL = 'https://koha.pro/offlineplus';
 
 our $metadata = {
     name            => 'Koha OfflinePlus',
@@ -90,6 +92,7 @@ sub _tool_page {
         libraries => [ Koha::Libraries->search( {}, { order_by => 'branchname' } )->as_list ],
         serials   => \%serials,
         version   => $VERSION,
+        app_url   => $APP_URL,
     );
     $self->output_html( $template->output );
 }
@@ -112,7 +115,10 @@ sub configure {
             push @schedules, { branchcode => $code, emails => \@list, weekday => 0 + $day };
         }
         my $loan = $cgi->param('koc_loan_days') // 14;
+        my $smtp = $cgi->param('smtp_server_id') // '';
+        $smtp = '' unless $smtp =~ /^\d+$/;
         $self->store_data( {
+            smtp_server_id => $smtp,
             schedules     => encode_json( \@schedules ),
             koc_loan_days => ( $loan =~ /^\d+$/ && $loan > 0 ? $loan : 14 ),
         } );
@@ -120,7 +126,8 @@ sub configure {
             my $code = $1;
             my ($s) = grep { $_->{branchcode} eq $code } @schedules;
             my $ok  = $s ? eval { $self->_email_export($s); 1 } : 0;
-            return $self->_configure_page( saved => 1, sent => $ok ? $code : undef, send_error => $ok ? undef : ( $@ || 'Add an email address first.' ) );
+            return $self->_configure_page( saved => 1, sent => $ok ? $code : undef,
+                send_error => $ok ? undef : ( $s ? _short_error($@) : 'Add an email address for this library first.' ) );
         }
         return $self->_configure_page( saved => 1 );
     }
@@ -142,6 +149,10 @@ sub _configure_page {
         weekdays      => [ map { { value => $_ + 1, name => $WEEKDAYS[$_] } } 0 .. 6 ],
         koc_loan_days => $self->retrieve_data('koc_loan_days') || 14,
         log           => $log,
+        smtp_servers  => [ Koha::SMTP::Servers->search( {}, { order_by => 'name' } )->as_list ],
+        smtp_server_id => $self->retrieve_data('smtp_server_id') // '',
+        smtp_default  => $self->_default_smtp_label,
+        app_url       => $APP_URL,
     );
     $self->output_html( $template->output );
 }
@@ -160,7 +171,7 @@ sub cronjob_nightly {
     my $today = dt_from_string()->day_of_week;    # 1 = Monday
     for my $s ( @{ $self->_schedules } ) {
         next unless $s->{weekday} == $today;
-        eval { $self->_email_export($s); 1 } or warn "OfflinePlus: weekly export for $s->{branchcode} failed: $@";
+        eval { $self->_email_export($s); 1 } or warn "OfflinePlus: weekly export for $s->{branchcode} failed: " . _short_error($@) . "\n";
     }
 }
 
@@ -177,8 +188,9 @@ sub _email_export {
         text_body => <<"END",
 Here is this week's Koha OfflinePlus file for $branch.
 
-Keep it somewhere staff can find it. If Koha goes down, load the attached
-file into your offline circulation app to keep checking items in and out.
+Keep it somewhere staff can find it. If Koha goes down, open
+$APP_URL and drop the attached file onto the page
+to keep checking items in and out.
 
 The file lists $export->{doc}{counts}{patrons} patrons and $export->{doc}{counts}{items} items.
 The data in this file is valid until $expires.
@@ -193,9 +205,33 @@ END
         filename     => $export->{filename},
         disposition  => 'attachment',
     );
-    my $library = Koha::Libraries->find( $s->{branchcode} );
-    $email->send_or_die( { transport => $library->smtp_server->transport } );
+    $email->send_or_die( { transport => $self->_smtp_server->transport } );
     $self->_log( $s->{branchcode}, 'email', join( ', ', @{ $s->{emails} } ), $export );
+}
+
+# The server picked on the settings page, or Koha's default (the one marked default under
+# Administration > SMTP servers, else Koha's built-in localhost:25).
+sub _smtp_server {
+    my ($self) = @_;
+    my $id = $self->retrieve_data('smtp_server_id');
+    if ( defined $id && length $id ) {
+        my $server = Koha::SMTP::Servers->find($id);
+        return $server if $server;
+    }
+    return Koha::SMTP::Servers->get_default;
+}
+
+sub _default_smtp_label {
+    my $d = Koha::SMTP::Servers->get_default;
+    return $d->id ? sprintf( '%s (%s:%s)', $d->name, $d->host, $d->port ) : sprintf( 'Koha built-in (%s:%s)', $d->host, $d->port );
+}
+
+# First line of an error, without the stack trace.
+sub _short_error {
+    my $e = "" . ( shift // 'Unknown error' );
+    $e =~ s/\s*Trace begun at .*//s;
+    $e =~ s/ at \S+ line \d+\.?\s*$//s;
+    return $e;
 }
 
 # ---------------------------------------------------------------- serials and bookkeeping

@@ -54,7 +54,8 @@
       <h2>Weekly email</h2>
       <p>Each library with an address gets a fresh compressed KohaPlus file once a week, so it always has one ready
         if Koha goes down. It is sent by Koha's nightly plugin job (<code>misc/cronjobs/plugins_nightly.pl</code>),
-        which is part of Koha's standard crontab, on the day you choose. Separate several addresses with commas.</p>
+        which is part of Koha's standard crontab, on the day you choose. Separate several addresses with commas.
+        The email tells staff to load the file at <a href="[% app_url | html %]" target="_blank" rel="noopener">[% app_url | html %]</a>.</p>
       <div class="table-responsive">
       <table class="table">
         <thead><tr><th>Library</th><th>Send to</th><th>Day</th><th></th></tr></thead>
@@ -76,6 +77,19 @@
         </tbody>
       </table>
       </div>
+    </section>
+
+    <section class="kp-card">
+      <h2>Email server</h2>
+      <p><label for="smtp_server_id">Send the weekly email through</label><br>
+        <select id="smtp_server_id" name="smtp_server_id">
+          <option value="">Koha default: [% smtp_default | html %]</option>
+          [% FOREACH srv IN smtp_servers %]
+            <option value="[% srv.id | html %]" [% IF smtp_server_id == srv.id %]selected[% END %]>[% srv.name | html %] ([% srv.host | html %]:[% srv.port | html %])</option>
+          [% END %]
+        </select></p>
+      <p class="kp-hint">Servers come from <a href="/cgi-bin/koha/admin/smtp_servers.pl">Administration › SMTP servers</a>.
+        The "From" address is Koha's <code>KohaAdminEmailAddress</code> preference. Use "Save and send now" above to test.</p>
     </section>
 
     <section class="kp-card">
