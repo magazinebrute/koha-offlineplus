@@ -18,7 +18,7 @@ our $VERSION = '0.1.4';
 
 # Where staff circulate when Koha can't be reached:
 # the web app when the internet still works, the Windows app when it doesn't.
-our $APP_URL         = 'https://offline.koha.pro';
+our $APP_URL         = 'https://offlineplus.koha.pro';
 our $WINDOWS_APP_URL = 'https://github.com/magazinebrute/koha-offlineplus/releases/tag/desktop-preview';
 
 our $metadata = {
