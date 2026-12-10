@@ -1,5 +1,6 @@
 <script>
   import { getLedger } from './store.svelte.js';
+  import { t } from './i18n.svelte.js';
 
   let { id, onpick, inputEl = $bindable() } = $props();
   let value = $state('');
@@ -12,7 +13,7 @@
     message = ''; matches = [];
     if (r.kind === 'card') { value = ''; onpick(r.card); }
     else if (r.kind === 'pick') matches = r.matches;
-    else if (r.kind === 'none') message = `No patron in the file matches "${r.query}".`;
+    else if (r.kind === 'none') message = t('no_match', { query: r.query });
   }
 
   function pick(card) { value = ''; matches = []; onpick(card); }
@@ -20,20 +21,20 @@
 
 <form onsubmit={submit}>
   <div>
-    <label class="big" for={id}>Patron</label>
+    <label class="big" for={id}>{t('patron')}</label>
     <div class="scan">
-      <input {id} bind:this={inputEl} bind:value placeholder="Scan a card or type a name" autocomplete="off" autofocus />
-      <button class="btn">Find</button>
+      <input {id} bind:this={inputEl} bind:value placeholder={t('patron_placeholder')} autocomplete="off" autofocus />
+      <button class="btn">{t('find')}</button>
     </div>
   </div>
   {#if message}<div class="note warn" role="alert">{message}</div>{/if}
   {#if matches.length}
-    <div class="muted small" style="margin-top:10px">{matches.length === 25 ? 'First 25 matches. Type more of the name to narrow it.' : `${matches.length} matches. Pick one:`}</div>
+    <div class="muted small" style="margin-top:10px">{matches.length === 25 ? t('first_25') : t('n_matches', { count: matches.length })}</div>
     <ul class="picks">
       {#each matches as p (p.cardnumber)}
         <li><button type="button" onclick={() => pick(p.cardnumber)}>
           <strong>{p.display_name}</strong>
-          <span class="muted small">Card {p.cardnumber} · {p.category}{#if p.blocks?.length} · Blocked{/if}{#if Number(p.fines_total) > 0} · owes ${p.fines_total}{/if}</span>
+          <span class="muted small">{t('card_category', { card: p.cardnumber, category: p.category })}{#if p.blocks?.length} · {t('blocked')}{/if}{#if Number(p.fines_total) > 0} · {t('owes', { amount: `$${p.fines_total}` })}{/if}</span>
         </button></li>
       {/each}
     </ul>

@@ -2,5 +2,19 @@
 <meta charset="utf-8">
 <title>Koha OfflinePlus</title>
 <body style="font-family:system-ui,sans-serif;color:#002f65;display:grid;place-items:center;height:90vh">
-  <p>Starting Koha OfflinePlus…</p>
+  <p id="msg">Starting Koha OfflinePlus…</p>
+  <script>
+    // Shown for a moment while the app starts, in Windows' own language. (The language picked
+    // inside the app is saved by the app's page, which this splash cannot read.)
+    var text = {
+      es: 'Iniciando Koha OfflinePlus…', fr: 'Démarrage de Koha OfflinePlus…', cy: 'Yn cychwyn Koha OfflinePlus…',
+      gd: 'A’ tòiseachadh Koha OfflinePlus…', ga: 'Koha OfflinePlus á thosú…'
+    };
+    var wanted = navigator.languages || [navigator.language];
+    for (var i = 0; i < wanted.length; i++) {
+      var code = String(wanted[i] || '').toLowerCase().split(/[-_]/)[0];
+      if (code === 'en') break;
+      if (text[code]) { document.getElementById('msg').textContent = text[code]; document.documentElement.lang = code; break; }
+    }
+  </script>
 </body>

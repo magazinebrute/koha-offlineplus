@@ -10,11 +10,12 @@ use Koha::Email;
 use Koha::Libraries;
 use Koha::SMTP::Servers;
 
+use Koha::Plugin::Pro::Koha::OfflinePlus::I18N;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.1.4';
+our $VERSION = '0.2.0';
 
 # Where staff circulate when Koha can't be reached:
 # the web app when the internet still works, the Windows app when it doesn't.
@@ -33,13 +34,38 @@ our $metadata = {
         . 'import what staff did offline, and email a fresh export every week.',
 };
 
-my @WEEKDAYS = qw(Monday Tuesday Wednesday Thursday Friday Saturday Sunday);
-
 sub new {
     my ( $class, $args ) = @_;
     $args->{metadata} = $metadata;
     $args->{metadata}->{class} = $class;
     return $class->SUPER::new($args);
+}
+
+# ---------------------------------------------------------------- languages
+
+# The staff user's language (Koha's LANG, as plugin templates get it), as a translator.
+sub _i18n {
+    my ($self) = @_;
+    return $self->{_i18n} //= Koha::Plugin::Pro::Koha::OfflinePlus::I18N->new( $self->_staff_lang );
+}
+
+sub _staff_lang {
+    my ($self) = @_;
+    my $lang = eval { require C4::Languages; C4::Languages::getlanguage( $self->{cgi} ) };
+    return $lang || 'en';
+}
+
+# The first language enabled for the staff interface (the "language" system preference).
+sub _koha_default_lang {
+    my ($first) = split /,/, ( C4::Context->preference('language') // 'en' );
+    return Koha::Plugin::Pro::Koha::OfflinePlus::I18N::resolve($first);
+}
+
+# Template variables every page needs: T for [% T.key %], i18n for strings with links in them.
+sub _i18n_params {
+    my ($self) = @_;
+    my $T = $self->_i18n;
+    return ( T => $T->table, i18n => $T );
 }
 
 # ---------------------------------------------------------------- tool page
@@ -52,7 +78,7 @@ sub tool {
 
     if ( $op eq 'cud-export' && $branchcode ) {
         my $export = eval { Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $branchcode ) };
-        return $self->_tool_page( error => "The export failed: $@", branchcode => $branchcode ) unless $export;
+        return $self->_tool_page( error => $self->_i18n->t( 'error_export_failed', error => _short_error($@) ), branchcode => $branchcode ) unless $export;
         $self->_log( $branchcode, 'download', undef, $export );
         print $cgi->header(
             -type       => 'application/gzip',
@@ -74,12 +100,13 @@ sub tool {
             local $/;
             push @files, { name => "$names[$i]", bytes => scalar <$fh> };
         }
-        return $self->_tool_page( error => 'Choose at least one file to import.', branchcode => $branchcode ) unless @files;
+        return $self->_tool_page( error => $self->_i18n->t('error_no_files'), branchcode => $branchcode ) unless @files;
         my $report = Koha::Plugin::Pro::Koha::OfflinePlus::Import::run(
             plugin        => $self,
             branchcode    => $branchcode,
             files         => \@files,
             koc_loan_days => $self->retrieve_data('koc_loan_days') || 14,
+            i18n          => $self->_i18n,
         );
         return $self->_tool_page( report => $report, branchcode => $branchcode );
     }
@@ -92,6 +119,7 @@ sub _tool_page {
     my $template = $self->get_template( { file => 'tool.tt' } );
     my %serials  = map { $_->{branchcode} => $_ } @{ $self->_branch_rows };
     $template->param(
+        $self->_i18n_params,
         %vars,
         libraries => [ Koha::Libraries->search( {}, { order_by => 'branchname' } )->as_list ],
         serials   => \%serials,
@@ -110,6 +138,7 @@ sub configure {
 
     if ( ( $cgi->param('op') // '' ) eq 'cud-save' ) {
         my @schedules;
+        my %known = map { $_->{code} => 1 } @{ Koha::Plugin::Pro::Koha::OfflinePlus::I18N::languages() };
         for my $lib ( Koha::Libraries->search->as_list ) {
             my $code   = $lib->branchcode;
             my $emails = $cgi->param("emails_$code") // '';
@@ -117,7 +146,9 @@ sub configure {
             next unless @list;
             my $day = $cgi->param("weekday_$code") // 1;
             $day = 1 unless $day =~ /^[1-7]$/;
-            push @schedules, { branchcode => $code, emails => \@list, weekday => 0 + $day };
+            my $lang = $cgi->param("lang_$code") // '';
+            $lang = _koha_default_lang() unless $known{$lang};
+            push @schedules, { branchcode => $code, emails => \@list, weekday => 0 + $day, lang => $lang };
         }
         my $loan = $cgi->param('koc_loan_days') // 14;
         my $smtp = $cgi->param('smtp_server_id') // '';
@@ -132,7 +163,7 @@ sub configure {
             my ($s) = grep { $_->{branchcode} eq $code } @schedules;
             my $ok  = $s ? eval { $self->_email_export($s); 1 } : 0;
             return $self->_configure_page( saved => 1, sent => $ok ? $code : undef,
-                send_error => $ok ? undef : ( $s ? _short_error($@) : 'Add an email address for this library first.' ) );
+                send_error => $ok ? undef : ( $s ? _short_error($@) : $self->_i18n->t('send_error_no_address') ) );
         }
         return $self->_configure_page( saved => 1 );
     }
@@ -147,16 +178,20 @@ sub _configure_page {
     my $log       = $dbh->selectall_arrayref(
         'SELECT * FROM ' . $self->get_qualified_table_name('log') . ' ORDER BY id DESC LIMIT 20',
         { Slice => {} } );
+    my $T = $self->_i18n;
     $template->param(
+        $self->_i18n_params,
         %vars,
         libraries     => [ Koha::Libraries->search( {}, { order_by => 'branchname' } )->as_list ],
         schedules     => \%schedules,
-        weekdays      => [ map { { value => $_ + 1, name => $WEEKDAYS[$_] } } 0 .. 6 ],
+        weekdays      => [ map { { value => $_, name => $T->t("weekday_$_") } } 1 .. 7 ],
+        languages     => Koha::Plugin::Pro::Koha::OfflinePlus::I18N::languages(),
+        default_lang  => _koha_default_lang(),
         koc_loan_days => $self->retrieve_data('koc_loan_days') || 14,
         log           => $log,
         smtp_servers  => [ Koha::SMTP::Servers->search( {}, { order_by => 'name' } )->as_list ],
         smtp_server_id => $self->retrieve_data('smtp_server_id') // '',
-        smtp_default  => $self->_default_smtp_label,
+        smtp_default  => $self->_default_smtp_label($T),
         app_url       => $APP_URL,
         windows_app_url => $WINDOWS_APP_URL,
     );
@@ -186,28 +221,21 @@ sub _email_export {
     my $export  = Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $s->{branchcode} );
     my $branch  = $export->{doc}{branch}{name};
     my $expires = substr( $export->{expires_at}, 0, 10 );
+    my $T       = Koha::Plugin::Pro::Koha::OfflinePlus::I18N->new( $s->{lang} || _koha_default_lang() );
 
     my $email = Koha::Email->create( {
         to      => join( ',', @{ $s->{emails} } ),
         from    => C4::Context->preference('KohaAdminEmailAddress'),
-        subject => "Koha OfflinePlus file for $branch",
-        text_body => <<"END",
-Here is this week's Koha OfflinePlus file for $branch.
-
-Keep it somewhere staff can find it. If Koha can't be reached:
-
-- Internet still working? Open $APP_URL
-  and drop the attached file onto the page to keep checking
-  items in and out.
-- No internet? Use the Koha OfflinePlus Windows app instead.
-  Install it ahead of time from:
-  $WINDOWS_APP_URL
-
-The file lists $export->{doc}{counts}{patrons} patrons and $export->{doc}{counts}{items} items.
-The data in this file is valid until $expires.
-
-This file contains patron names and card numbers. Please do not forward it.
-END
+        subject => $T->t( 'email_subject', branch => $branch ),
+        text_body => $T->t(
+            'email_body',
+            branch          => $branch,
+            app_url         => $APP_URL,
+            windows_app_url => $WINDOWS_APP_URL,
+            patrons         => $export->{doc}{counts}{patrons},
+            items           => $export->{doc}{counts}{items},
+            expires         => $expires,
+        ),
     } );
     $email->attach(
         $export->{bytes},
@@ -233,8 +261,11 @@ sub _smtp_server {
 }
 
 sub _default_smtp_label {
+    my ( $self, $T ) = @_;
     my $d = Koha::SMTP::Servers->get_default;
-    return $d->id ? sprintf( '%s (%s:%s)', $d->name, $d->host, $d->port ) : sprintf( 'Koha built-in (%s:%s)', $d->host, $d->port );
+    return $d->id
+        ? sprintf( '%s (%s:%s)', $d->name, $d->host, $d->port )
+        : $T->t( 'smtp_builtin', host => $d->host, port => $d->port );
 }
 
 # First line of an error, without the stack trace.

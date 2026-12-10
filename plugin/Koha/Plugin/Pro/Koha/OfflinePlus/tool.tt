@@ -1,5 +1,5 @@
 [% INCLUDE 'doc-head-open.inc' %]
-<title>Koha OfflinePlus &rsaquo; Tools &rsaquo; Koha</title>
+<title>Koha OfflinePlus &rsaquo; [% T.crumb_tools | html %] &rsaquo; Koha</title>
 [% INCLUDE 'doc-head-close.inc' %]
 <style>
 .kp{max-width:1100px}
@@ -35,11 +35,15 @@
 
 <nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumb">
   <ol>
-    <li><a href="/cgi-bin/koha/mainpage.pl">Home</a></li>
-    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a></li>
+    <li><a href="/cgi-bin/koha/mainpage.pl">[% T.crumb_home | html %]</a></li>
+    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">[% T.crumb_plugins | html %]</a></li>
     <li><a href="#" aria-current="page">Koha OfflinePlus</a></li>
   </ol>
 </nav>
+
+[%# Pieces of HTML that translated sentences put in their {placeholders}. %]
+[% app_link = BLOCK %]<a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>[% END %]
+[% windows_link = BLOCK %]<a href="[% windows_app_url | html %]" target="_blank" rel="noopener">[% T.windows_app | html %]</a>[% END %]
 
 <div class="main container-fluid kp">
   <div class="kp-brand">
@@ -49,22 +53,19 @@
   </div>
 
   <section class="kp-card kp-notice" aria-labelledby="kp-down">
-    <h2 id="kp-down">Koha can't be reached? Keep the desk running.</h2>
+    <h2 id="kp-down">[% T.down_heading | html %]</h2>
     <div class="kp-ways">
       <div class="kp-way">
-        <span class="kp-tag kp-tag-web">Internet still works</span>
-        <h3>Use the web app</h3>
-        <p>If your Koha server is down but the internet is up, open
-          <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>
-          in any browser and drop in your KohaPlus file. Nothing to install.</p>
-        <a class="btn btn-default" href="[% app_url | html %]" target="_blank" rel="noopener">Open the web app</a>
+        <span class="kp-tag kp-tag-web">[% T.tag_web | html %]</span>
+        <h3>[% T.web_heading | html %]</h3>
+        <p>[% i18n.html('web_body', app_link => app_link) %]</p>
+        <a class="btn btn-default" href="[% app_url | html %]" target="_blank" rel="noopener">[% T.web_button | html %]</a>
       </div>
       <div class="kp-way">
-        <span class="kp-tag kp-tag-win">No internet</span>
-        <h3>Use the Windows app</h3>
-        <p>If the internet is down too, the Koha OfflinePlus app for Windows works with no connection at all.
-          Install it on your circulation PCs <strong>before</strong> you need it.</p>
-        <a class="btn btn-default" href="[% windows_app_url | html %]" target="_blank" rel="noopener">Download the Windows app</a>
+        <span class="kp-tag kp-tag-win">[% T.tag_win | html %]</span>
+        <h3>[% T.win_heading | html %]</h3>
+        <p>[% T.win_body | html %]</p>
+        <a class="btn btn-default" href="[% windows_app_url | html %]" target="_blank" rel="noopener">[% T.win_button | html %]</a>
       </div>
     </div>
   </section>
@@ -77,42 +78,39 @@
     <input type="hidden" name="method" value="tool">
 
     <section class="kp-card kp-step">
-      <label for="branchcode"><span class="kp-num">1</span> Choose a library</label>
+      <label for="branchcode"><span class="kp-num">1</span> [% T.step1_label | html %]</label>
       <select name="branchcode" id="branchcode" required>
-        <option value="">Select a library…</option>
+        <option value="">[% T.choose_library | html %]</option>
         [% FOREACH lib IN libraries %]
           <option value="[% lib.branchcode | html %]" [% IF lib.branchcode == branchcode %]selected[% END %]
             data-serial="[% serials.${lib.branchcode}.serial | html %]">[% lib.branchname | html %]</option>
         [% END %]
       </select>
-      <p class="kp-hint" id="serial-line" hidden>Serial <code id="serial"></code></p>
+      <p class="kp-hint" id="serial-line" hidden>[% T.serial | html %] <code id="serial"></code></p>
     </section>
 
     <div class="kp-grid">
       <section class="kp-card">
-        <h2><span class="kp-num">2</span> Export for offline use</h2>
-        <p>Downloads a compressed KohaPlus file with this library's patrons, items, and fines and fees.
-          To use it, drop the file onto <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>,
-          or into the <a href="[% windows_app_url | html %]" target="_blank" rel="noopener">Windows app</a> when there's no internet.</p>
-        <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>Export KohaPlus file</button>
+        <h2><span class="kp-num">2</span> [% T.step2_heading | html %]</h2>
+        <p>[% i18n.html('step2_body', app_link => app_link, windows_link => windows_link) %]</p>
+        <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>[% T.export_button | html %]</button>
       </section>
 
       <section class="kp-card">
-        <h2><span class="kp-num">3</span> Import offline work</h2>
-        <p>Upload the transactions file from each offline workstation, all at once if you like. Anything already imported is skipped.
-          Koha's older <code>.koc</code> files work too.</p>
-        <label for="files" class="sr-only">Transactions files</label>
+        <h2><span class="kp-num">3</span> [% T.step3_heading | html %]</h2>
+        <p>[% i18n.html('step3_body', koc => '<code>.koc</code>') %]</p>
+        <label for="files" class="sr-only">[% T.files_label | html %]</label>
         <input type="file" name="files" id="files" multiple accept=".json,.gz,.koc,application/json,application/gzip">
-        <button type="submit" name="op" value="cud-import" class="btn btn-primary kp-btn" data-needs-branch data-needs-files>Import</button>
+        <button type="submit" name="op" value="cud-import" class="btn btn-primary kp-btn" data-needs-branch data-needs-files>[% T.import_button | html %]</button>
       </section>
     </div>
   </form>
 
   [% IF report %]
   <section class="kp-card kp-report" aria-live="polite">
-    <h2>Import results</h2>
-    <p>[% report.total | html %] transaction(s) from [% report.files | html %] file(s).
-      [% IF report.duplicates %][% report.duplicates | html %] already imported before, skipped.[% END %]</p>
+    <h2>[% T.results_heading | html %]</h2>
+    <p>[% i18n.t('results_summary', total => report.total, files => report.files) | html %]
+      [% IF report.duplicates %][% i18n.t('results_duplicates', count => report.duplicates) | html %][% END %]</p>
 
     [% FOREACH fe IN report.file_errors %]
       <div class="alert alert-warning"><strong>[% fe.file | html %]</strong>
@@ -121,16 +119,16 @@
 
     [% FOREACH ws IN report.workstations %]
       <h3>[% ws.name | html %]</h3>
-      <p><span class="kp-ok">[% ws.applied | html %] applied</span>
-        [% IF ws.skipped %] · [% ws.skipped | html %] skipped[% END %]
-        [% IF ws.failed %] · <span class="kp-bad">[% ws.failed | html %] need attention</span>[% END %]</p>
+      <p><span class="kp-ok">[% i18n.t('ws_applied', count => ws.applied) | html %]</span>
+        [% IF ws.skipped %] · [% i18n.t('ws_skipped', count => ws.skipped) | html %][% END %]
+        [% IF ws.failed %] · <span class="kp-bad">[% i18n.t('ws_failed', count => ws.failed) | html %]</span>[% END %]</p>
       [% IF ws.problems.size %]
       <table class="table table-striped">
-        <thead><tr><th>Time</th><th>Action</th><th>Card</th><th>Barcode</th><th>Result</th></tr></thead>
+        <thead><tr><th>[% T.col_time | html %]</th><th>[% T.col_action | html %]</th><th>[% T.col_card | html %]</th><th>[% T.col_barcode | html %]</th><th>[% T.col_result | html %]</th></tr></thead>
         <tbody>
         [% FOREACH p IN ws.problems %]
-          <tr><td>[% p.at | html %]</td><td>[% p.type | html %]</td><td>[% p.cardnumber | html %]</td>
-            <td>[% p.barcode | html %]</td><td>[% p.status | html %]: [% p.message | html %]</td></tr>
+          <tr><td>[% p.at | html %]</td><td>[% i18n.t('type_' _ p.type) | html %]</td><td>[% p.cardnumber | html %]</td>
+            <td>[% p.barcode | html %]</td><td>[% i18n.t('status_' _ p.status) | html %]: [% p.message | html %]</td></tr>
         [% END %]
         </tbody>
       </table>

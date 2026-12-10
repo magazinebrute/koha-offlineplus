@@ -1,5 +1,6 @@
 <script>
   import { app, getLedger, record } from '../lib/store.svelte.js';
+  import { t, shortTime } from '../lib/i18n.svelte.js';
 
   let input = $state('');
   let returned = $state([]);
@@ -19,7 +20,7 @@
 
   function nameFor(card) {
     if (!card) return null;
-    return getLedger().patron(card)?.display_name || `card ${card}`;
+    return getLedger().patron(card)?.display_name || t('card_lower', { card });
   }
 
   function checkIn(e) {
@@ -32,34 +33,34 @@
     record({ type: 'return', barcode: b, warnings: before ? undefined : ['unknown_barcode'] });
     const holdFor = before?.hold_for;
     alert = holdFor ? { title: before.title, who: nameFor(holdFor), card: holdFor } : null;
-    returned = [{ barcode: b, title: before?.title || 'Not in the file', was: nameFor(before?.checked_out_to), known: !!before,
-      time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }, ...returned];
+    returned = [{ barcode: b, title: before?.title || t('not_in_file'), was: nameFor(before?.checked_out_to), known: !!before,
+      time: shortTime() }, ...returned];
   }
 </script>
 
 <div class="cols">
   <section class="panel wide">
-    <h2>Check in</h2>
+    <h2>{t('tab_checkin')}</h2>
     <form onsubmit={checkIn}>
-      <label class="big" for="ret">Item barcode</label>
+      <label class="big" for="ret">{t('item_barcode')}</label>
       <div class="scan">
-        <input id="ret" bind:value={input} placeholder="Scan items as they come back" autocomplete="off" autofocus />
-        <button class="btn">Check in</button>
+        <input id="ret" bind:value={input} placeholder={t('checkin_placeholder')} autocomplete="off" autofocus />
+        <button class="btn">{t('checkin_button')}</button>
       </div>
     </form>
     {#if alert}
-      <div class="note info" role="alert"><strong>Put on the hold shelf.</strong>&nbsp;{alert.title} is waiting for {alert.who}.</div>
+      <div class="note info" role="alert"><strong>{t('hold_shelf')}</strong>&nbsp;{t('hold_waiting', { title: alert.title, who: alert.who })}</div>
     {/if}
     <div class="scroll">
       <table>
-        <thead><tr><th>Title</th><th>Barcode</th><th>Was out to</th><th class="r">Time</th></tr></thead>
+        <thead><tr><th>{t('col_title')}</th><th>{t('col_barcode')}</th><th>{t('col_was_out_to')}</th><th class="r">{t('col_time')}</th></tr></thead>
         <tbody>
           {#each returned as r, i (i + r.barcode)}
             <tr><td><strong>{r.title}</strong></td><td>{r.barcode}</td>
-              <td>{#if r.was}{r.was}{:else if !r.known}<span style="color:var(--amber)">Not in this file</span>{:else}<span class="muted">Not checked out</span>{/if}</td>
+              <td>{#if r.was}{r.was}{:else if !r.known}<span style="color:var(--amber)">{t('not_in_this_file')}</span>{:else}<span class="muted">{t('not_checked_out')}</span>{/if}</td>
               <td class="r">{r.time}</td></tr>
           {:else}
-            <tr><td colspan="4" class="empty">Returned items appear here.</td></tr>
+            <tr><td colspan="4" class="empty">{t('checkin_empty')}</td></tr>
           {/each}
         </tbody>
       </table>
@@ -67,13 +68,13 @@
   </section>
 
   <aside class="panel side">
-    <strong>On this workstation</strong>
+    <strong>{t('on_this_workstation')}</strong>
     <dl class="stats">
-      <div><dt>Checked out</dt><dd>{mine.checkout}</dd></div>
-      <div><dt>Checked in</dt><dd>{mine.return}</dd></div>
-      <div><dt>Payments</dt><dd>${(mine.cents / 100).toFixed(2)}</dd></div>
-      <div><dt>Overrides</dt><dd style="color:var(--amber)">{mine.overrides}</dd></div>
+      <div><dt>{t('stat_checked_out')}</dt><dd>{mine.checkout}</dd></div>
+      <div><dt>{t('stat_checked_in')}</dt><dd>{mine.return}</dd></div>
+      <div><dt>{t('stat_payments')}</dt><dd>${(mine.cents / 100).toFixed(2)}</dd></div>
+      <div><dt>{t('stat_overrides')}</dt><dd style="color:var(--amber)">{mine.overrides}</dd></div>
     </dl>
-    <p class="muted small" style="margin:0">Every scan is saved on this computer as it happens, so closing the browser loses nothing.</p>
+    <p class="muted small" style="margin:0">{t('saved_locally')}</p>
   </aside>
 </div>

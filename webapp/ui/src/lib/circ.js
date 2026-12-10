@@ -20,13 +20,7 @@ export function addDays(ymd, days) {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
-export function prettyDate(ymd) {
-  if (!ymd) return '';
-  const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
-  });
-}
+// Formatting dates for people lives in i18n.svelte.js (prettyDate), in the chosen language.
 
 export function cents(s) {
   return Math.round(parseFloat(s || '0') * 100);
@@ -181,22 +175,7 @@ export function checkoutWarnings(ledger, card, barcode) {
   return w;
 }
 
-export const WARNING_TEXT = {
-  unknown_patron: 'This card is not in the file. It may be from another branch; Koha will match it on import.',
-  patron_blocked: 'This patron has a block.',
-  unknown_barcode: 'This barcode is not in the file.',
-  item_on_hold_for_other: 'This item is on hold for another patron.',
-  item_not_available: 'Koha lists this item as not available.',
-  payment_over_balance: 'This is more than the patron owes. Koha will keep the extra as a credit.',
-};
-
-export const BLOCK_TEXT = {
-  expired: 'Card expired',
-  debarred: 'Restricted',
-  lost_card: 'Card reported lost',
-  gone_no_address: 'Address unknown',
-  fines_over_limit: 'Fines over the limit',
-};
+// Warning and block codes are shown to staff as t('warning_<code>') and t('block_<code>').
 
 // The transactions file for the Koha plugin, from this workstation's own transactions.
 export function transactionsFile(session, workstation, txs, generatedAt = localStamp()) {
