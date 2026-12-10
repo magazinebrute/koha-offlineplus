@@ -8,7 +8,10 @@ use tower::ServiceExt;
 const INDEX: &str = "<!doctype html><script>fixSlash()</script><script type=\"module\" src=\"./assets/app.js\"></script>";
 
 fn site(base: &str) -> (axum::Router, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("offlineplus-test-{}-{}", std::process::id(), base.len()));
+    // One folder per call: the tests run in parallel and must not rewrite each other's files.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("offlineplus-test-{}-{n}", std::process::id()));
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("index.html"), INDEX).unwrap();
     std::fs::write(dir.join("sw.js"), "// worker").unwrap();
