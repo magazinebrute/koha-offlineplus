@@ -1,0 +1,120 @@
+[% INCLUDE 'doc-head-open.inc' %]
+<title>Koha OfflinePlus settings &rsaquo; Plugins &rsaquo; Koha</title>
+[% INCLUDE 'doc-head-close.inc' %]
+<style>
+.kp{max-width:1100px}
+.kp-brand{display:flex;align-items:center;gap:12px;margin:8px 0 20px}
+.kp-brand h1{margin:0;font-weight:700;font-size:30px;color:#002f65}
+.kp-off{color:#1667c9}.kp-plus{color:#1f9a55}
+.kp-version{color:#4a5a70;font-size:13px;margin-left:auto}
+.kp-card{background:#fff;border:1px solid #d6dee8;border-radius:12px;padding:20px;margin-bottom:20px}
+.kp-card h2{font-size:20px;margin:0 0 8px;color:#002f65}
+.kp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.kp-grid .kp-card{display:flex;flex-direction:column;gap:12px;margin-bottom:0}
+.kp-step label{font-size:18px;font-weight:600;color:#002f65;display:block;margin-bottom:8px}
+.kp-step select{font-size:18px;padding:8px 10px;min-width:320px;max-width:100%}
+.kp-num{display:inline-flex;width:28px;height:28px;border-radius:50%;background:#002f65;color:#fff;align-items:center;justify-content:center;font-size:15px;margin-right:6px}
+.kp-btn{align-self:flex-start;font-size:16px;padding:10px 18px;margin-top:auto}
+.kp-hint{color:#4a5a70;margin:8px 0 0}
+.kp-ok{color:#1f7a45;font-weight:600}.kp-bad{color:#b42318;font-weight:600}
+.kp-report{margin-top:20px}
+.kp table input[type=text]{width:100%}
+</style>
+</head>
+<body id="plugin_offlineplus_config" class="tools">
+[% INCLUDE 'header.inc' %]
+[% INCLUDE 'cat-search.inc' %]
+
+<nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumb">
+  <ol>
+    <li><a href="/cgi-bin/koha/mainpage.pl">Home</a></li>
+    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a></li>
+    <li><a href="#" aria-current="page">Koha OfflinePlus settings</a></li>
+  </ol>
+</nav>
+
+<div class="main container-fluid kp">
+  <div class="kp-brand">
+    <svg width="44" height="44" viewBox="0 0 120 120" aria-hidden="true"><path d="M14.7 52.7 A64 64 0 0 1 105.3 52.7" fill="none" stroke="#7d93b2" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 16"/><path d="M28.9 66.9 A44 44 0 0 1 91.1 66.9" fill="none" stroke="#1d4f8f" stroke-width="10" stroke-linecap="round"/><path d="M43 81 A24 24 0 0 1 77 81" fill="none" stroke="#002f65" stroke-width="10" stroke-linecap="round"/><rect x="56" y="86" width="8" height="24" rx="4" fill="#1f9a55"/><rect x="48" y="94" width="24" height="8" rx="4" fill="#1f9a55"/></svg>
+    <h1>Koha <span class="kp-off">Offline</span><span class="kp-plus">Plus</span> settings</h1>
+  </div>
+
+  [% IF sent %]<div class="alert alert-success">Sent this week's file for [% sent | html %].</div>
+  [% ELSIF send_error %]<div class="alert alert-warning">The email was not sent: [% send_error | html %]</div>
+  [% ELSIF saved %]<div class="alert alert-success">Settings saved.</div>[% END %]
+
+  <form method="post" action="/cgi-bin/koha/plugins/run.pl">
+    [% INCLUDE 'csrf-token.inc' %]
+    <input type="hidden" name="class" value="[% CLASS | html %]">
+    <input type="hidden" name="method" value="configure">
+    <input type="hidden" name="op" value="cud-save">
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save settings</button>
+
+    <section class="kp-card">
+      <h2>Weekly email</h2>
+      <p>Each library with an address gets a fresh compressed KohaPlus file once a week, so it always has one ready
+        if Koha goes down. It is sent by Koha's nightly plugin job (<code>misc/cronjobs/plugins_nightly.pl</code>),
+        which is part of Koha's standard crontab, on the day you choose. Separate several addresses with commas.
+        The email tells staff to load the file at <a href="[% app_url | html %]" target="_blank" rel="noopener">[% app_url | html %]</a>.</p>
+      <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Library</th><th>Send to</th><th>Day</th><th></th></tr></thead>
+        <tbody>
+        [% FOREACH lib IN libraries %]
+          [% SET s = schedules.${lib.branchcode} %]
+          <tr>
+            <td><label for="emails_[% lib.branchcode | html %]">[% lib.branchname | html %]</label></td>
+            <td><input type="text" id="emails_[% lib.branchcode | html %]" name="emails_[% lib.branchcode | html %]"
+                 value="[% s.emails.join(', ') | html %]" placeholder="desk@school.example.org"></td>
+            <td><select name="weekday_[% lib.branchcode | html %]" aria-label="Day for [% lib.branchname | html %]">
+              [% FOREACH d IN weekdays %]
+                <option value="[% d.value | html %]" [% IF (s && s.weekday == d.value) || (!s && d.value == 1) %]selected[% END %]>[% d.name | html %]</option>
+              [% END %]
+            </select></td>
+            <td><button type="submit" name="send_now" value="[% lib.branchcode | html %]" class="btn btn-default btn-sm">Save and send now</button></td>
+          </tr>
+        [% END %]
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="kp-card">
+      <h2>Email server</h2>
+      <p><label for="smtp_server_id">Send the weekly email through</label><br>
+        <select id="smtp_server_id" name="smtp_server_id">
+          <option value="">Koha default: [% smtp_default | html %]</option>
+          [% FOREACH srv IN smtp_servers %]
+            <option value="[% srv.id | html %]" [% IF smtp_server_id == srv.id %]selected[% END %]>[% srv.name | html %] ([% srv.host | html %]:[% srv.port | html %])</option>
+          [% END %]
+        </select></p>
+      <p class="kp-hint">Servers come from <a href="/cgi-bin/koha/admin/smtp_servers.pl">Administration › SMTP servers</a>.
+        The "From" address is Koha's <code>KohaAdminEmailAddress</code> preference. Use "Save and send now" above to test.</p>
+    </section>
+
+    <section class="kp-card">
+      <h2>Old .koc files</h2>
+      <p><label for="koc_loan_days">Loan period for imported .koc checkouts (days)</label><br>
+        <input type="number" id="koc_loan_days" name="koc_loan_days" value="[% koc_loan_days | html %]" min="1" max="365"></p>
+      <p class="kp-hint">Koha's old .koc files carry no due date. KohaPlus files carry their own.</p>
+    </section>
+
+    <button type="submit" class="btn btn-primary kp-btn">Save settings</button>
+  </form>
+
+  [% IF log.size %]
+  <section class="kp-card kp-report">
+    <h2>Recent exports</h2>
+    <table class="table table-striped">
+      <thead><tr><th>When</th><th>Library</th><th>How</th><th>Sent to</th><th>Patrons</th><th>Items</th></tr></thead>
+      <tbody>
+      [% FOREACH l IN log %]
+        <tr><td>[% l.created_on | html %]</td><td>[% l.branchcode | html %]</td><td>[% l.action | html %]</td>
+          <td>[% l.recipients | html %]</td><td>[% l.patrons | html %]</td><td>[% l.items | html %]</td></tr>
+      [% END %]
+      </tbody>
+    </table>
+  </section>
+  [% END %]
+</div>
+[% INCLUDE 'intranet-bottom.inc' %]

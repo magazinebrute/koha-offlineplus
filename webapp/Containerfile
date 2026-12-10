@@ -1,0 +1,27 @@
+# Koha OfflinePlus web app: Svelte UI + Rust server in one small image.
+# Build: podman build -t docker.io/texasman35/koha-offlineplus:latest -f webapp/Containerfile .
+
+FROM docker.io/library/node:22-alpine AS ui
+WORKDIR /src/webapp/ui
+COPY webapp/ui/package.json webapp/ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY webapp/ui/ ./
+RUN npm run build
+
+FROM docker.io/library/rust:1-alpine AS server
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY examples/ examples/
+COPY webapp/server/ webapp/server/
+WORKDIR /src/webapp/server
+RUN cargo build --release --locked && cp target/release/offlineplus /offlineplus
+
+FROM docker.io/library/alpine:3.22
+RUN adduser -D -H -u 10001 offlineplus
+COPY --from=server /offlineplus /usr/local/bin/offlineplus
+COPY --from=ui /src/webapp/ui/dist /app/ui
+USER 10001
+ENV PORT=8080 STATIC_DIR=/app/ui BASE_PATH=/ RETENTION_DAYS=7 COOKIE_SECURE=true
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s CMD ["offlineplus", "healthcheck"]
+CMD ["offlineplus"]

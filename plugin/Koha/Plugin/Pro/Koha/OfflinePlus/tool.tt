@@ -1,0 +1,137 @@
+[% INCLUDE 'doc-head-open.inc' %]
+<title>Koha OfflinePlus &rsaquo; Tools &rsaquo; Koha</title>
+[% INCLUDE 'doc-head-close.inc' %]
+<style>
+.kp{max-width:1100px}
+.kp-brand{display:flex;align-items:center;gap:12px;margin:8px 0 20px}
+.kp-brand h1{margin:0;font-weight:700;font-size:30px;color:#002f65}
+.kp-off{color:#1667c9}.kp-plus{color:#1f9a55}
+.kp-version{color:#4a5a70;font-size:13px;margin-left:auto}
+.kp-card{background:#fff;border:1px solid #d6dee8;border-radius:12px;padding:20px;margin-bottom:20px}
+.kp-card h2{font-size:20px;margin:0 0 8px;color:#002f65}
+.kp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.kp-grid .kp-card{display:flex;flex-direction:column;gap:12px;margin-bottom:0}
+.kp-step label{font-size:18px;font-weight:600;color:#002f65;display:block;margin-bottom:8px}
+.kp-step select{font-size:18px;padding:8px 10px;min-width:320px;max-width:100%}
+.kp-num{display:inline-flex;width:28px;height:28px;border-radius:50%;background:#002f65;color:#fff;align-items:center;justify-content:center;font-size:15px;margin-right:6px}
+.kp-btn{align-self:flex-start;font-size:16px;padding:10px 18px;margin-top:auto}
+.kp-hint{color:#4a5a70;margin:8px 0 0}
+.kp-ok{color:#1f7a45;font-weight:600}.kp-bad{color:#b42318;font-weight:600}
+.kp-report{margin-top:20px}
+.kp table input[type=text]{width:100%}
+</style>
+</head>
+<body id="plugin_offlineplus" class="tools">
+[% INCLUDE 'header.inc' %]
+[% INCLUDE 'cat-search.inc' %]
+
+<nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumb">
+  <ol>
+    <li><a href="/cgi-bin/koha/mainpage.pl">Home</a></li>
+    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a></li>
+    <li><a href="#" aria-current="page">Koha OfflinePlus</a></li>
+  </ol>
+</nav>
+
+<div class="main container-fluid kp">
+  <div class="kp-brand">
+    <svg width="44" height="44" viewBox="0 0 120 120" aria-hidden="true"><path d="M14.7 52.7 A64 64 0 0 1 105.3 52.7" fill="none" stroke="#7d93b2" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 16"/><path d="M28.9 66.9 A44 44 0 0 1 91.1 66.9" fill="none" stroke="#1d4f8f" stroke-width="10" stroke-linecap="round"/><path d="M43 81 A24 24 0 0 1 77 81" fill="none" stroke="#002f65" stroke-width="10" stroke-linecap="round"/><rect x="56" y="86" width="8" height="24" rx="4" fill="#1f9a55"/><rect x="48" y="94" width="24" height="8" rx="4" fill="#1f9a55"/></svg>
+    <h1>Koha <span class="kp-off">Offline</span><span class="kp-plus">Plus</span></h1>
+    <span class="kp-version">v[% version | html %]</span>
+  </div>
+
+  [% IF error %]<div class="alert alert-warning">[% error | html %]</div>[% END %]
+
+  <form method="post" action="/cgi-bin/koha/plugins/run.pl" enctype="multipart/form-data" class="kp-form">
+    [% INCLUDE 'csrf-token.inc' %]
+    <input type="hidden" name="class" value="[% CLASS | html %]">
+    <input type="hidden" name="method" value="tool">
+
+    <section class="kp-card kp-step">
+      <label for="branchcode"><span class="kp-num">1</span> Choose a library</label>
+      <select name="branchcode" id="branchcode" required>
+        <option value="">Select a library…</option>
+        [% FOREACH lib IN libraries %]
+          <option value="[% lib.branchcode | html %]" [% IF lib.branchcode == branchcode %]selected[% END %]
+            data-serial="[% serials.${lib.branchcode}.serial | html %]">[% lib.branchname | html %]</option>
+        [% END %]
+      </select>
+      <p class="kp-hint" id="serial-line" hidden>Serial <code id="serial"></code></p>
+    </section>
+
+    <div class="kp-grid">
+      <section class="kp-card">
+        <h2><span class="kp-num">2</span> Export for offline use</h2>
+        <p>Downloads a compressed KohaPlus file with this library's patrons, items, and fines and fees.
+          To use it, open <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>
+          and drop the file onto the page.</p>
+        <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>Export KohaPlus file</button>
+      </section>
+
+      <section class="kp-card">
+        <h2><span class="kp-num">3</span> Import offline work</h2>
+        <p>Upload the transactions file from each offline workstation, all at once if you like. Anything already imported is skipped.
+          Koha's older <code>.koc</code> files work too.</p>
+        <label for="files" class="sr-only">Transactions files</label>
+        <input type="file" name="files" id="files" multiple accept=".json,.gz,.koc,application/json,application/gzip">
+        <button type="submit" name="op" value="cud-import" class="btn btn-primary kp-btn" data-needs-branch data-needs-files>Import</button>
+      </section>
+    </div>
+  </form>
+
+  [% IF report %]
+  <section class="kp-card kp-report" aria-live="polite">
+    <h2>Import results</h2>
+    <p>[% report.total | html %] transaction(s) from [% report.files | html %] file(s).
+      [% IF report.duplicates %][% report.duplicates | html %] already imported before, skipped.[% END %]</p>
+
+    [% FOREACH fe IN report.file_errors %]
+      <div class="alert alert-warning"><strong>[% fe.file | html %]</strong>
+        <ul>[% FOREACH e IN fe.errors %]<li>[% e | html %]</li>[% END %]</ul></div>
+    [% END %]
+
+    [% FOREACH ws IN report.workstations %]
+      <h3>[% ws.name | html %]</h3>
+      <p><span class="kp-ok">[% ws.applied | html %] applied</span>
+        [% IF ws.skipped %] · [% ws.skipped | html %] skipped[% END %]
+        [% IF ws.failed %] · <span class="kp-bad">[% ws.failed | html %] need attention</span>[% END %]</p>
+      [% IF ws.problems.size %]
+      <table class="table table-striped">
+        <thead><tr><th>Time</th><th>Action</th><th>Card</th><th>Barcode</th><th>Result</th></tr></thead>
+        <tbody>
+        [% FOREACH p IN ws.problems %]
+          <tr><td>[% p.at | html %]</td><td>[% p.type | html %]</td><td>[% p.cardnumber | html %]</td>
+            <td>[% p.barcode | html %]</td><td>[% p.status | html %]: [% p.message | html %]</td></tr>
+        [% END %]
+        </tbody>
+      </table>
+      [% END %]
+    [% END %]
+  </section>
+  [% END %]
+</div>
+
+<script>
+(function () {
+  var sel = document.getElementById('branchcode');
+  var line = document.getElementById('serial-line');
+  var out = document.getElementById('serial');
+  function showSerial() {
+    var opt = sel.options[sel.selectedIndex];
+    var s = opt ? opt.getAttribute('data-serial') : '';
+    line.hidden = !s;
+    out.textContent = s || '';
+  }
+  sel.addEventListener('change', showSerial);
+  showSerial();
+  document.querySelectorAll('[data-needs-branch]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      if (!sel.value) { e.preventDefault(); sel.focus(); sel.reportValidity(); return; }
+      if (b.hasAttribute('data-needs-files') && !document.getElementById('files').files.length) {
+        e.preventDefault(); document.getElementById('files').focus();
+      }
+    });
+  });
+})();
+</script>
+[% INCLUDE 'intranet-bottom.inc' %]

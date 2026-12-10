@@ -1,0 +1,77 @@
+{
+    "id": "offlineplus",
+    "name": "Koha OfflinePlus",
+    "version": "0.1.2",
+    "description": "Offline circulation for Koha. Load a KohaPlus export, keep checking items in and out while Koha is down, then send the work back to Koha. Library data is wiped after 7 days.",
+    "categories": [
+        "website",
+        "library"
+    ],
+    "app_port": 8080,
+    "default_variant": "postgres",
+    "required_runtime": "rootless",
+    "required_available_memory_bytes": 536870912,
+    "required_free_disk_bytes": 5368709120,
+    "required_quota_bytes": 5368709120,
+    "secrets": [
+        "db_password"
+    ],
+    "variants": [
+        {
+            "id": "postgres",
+            "label_key": "recipes_db_postgres",
+            "components": [
+                {
+                    "role": "database",
+                    "suffix": "db",
+                    "image": "docker.io/library/postgres:16-alpine",
+                    "envs": [
+                        "POSTGRES_USER=offlineplus",
+                        "POSTGRES_PASSWORD={{db_password}}",
+                        "POSTGRES_DB=offlineplus",
+                        "PGDATA=/var/lib/postgresql/data/pgdata"
+                    ],
+                    "volumes": [
+                        [
+                            "database",
+                            "/var/lib/postgresql/data",
+                            "70:70"
+                        ]
+                    ],
+                    "ready": [
+                        "pg_isready",
+                        "-h",
+                        "127.0.0.1",
+                        "-U",
+                        "offlineplus",
+                        "-d",
+                        "offlineplus"
+                    ],
+                    "ready_timeout": 120
+                },
+                {
+                    "role": "application",
+                    "suffix": "web",
+                    "image": "docker.io/texasman35/koha-offlineplus:latest",
+                    "envs": [
+                        "PORT=8080",
+                        "BASE_PATH=/",
+                        "PGHOST=127.0.0.1",
+                        "PGPORT=5432",
+                        "PGUSER=offlineplus",
+                        "PGPASSWORD={{db_password}}",
+                        "PGDATABASE=offlineplus",
+                        "RETENTION_DAYS=7",
+                        "COOKIE_SECURE=true"
+                    ],
+                    "volumes": [],
+                    "ready": [
+                        "offlineplus",
+                        "healthcheck"
+                    ],
+                    "ready_timeout": 120
+                }
+            ]
+        }
+    ]
+}
