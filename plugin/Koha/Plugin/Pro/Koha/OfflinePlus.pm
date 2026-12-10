@@ -14,14 +14,18 @@ use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.1.3';
-our $APP_URL = 'https://offlineplus.koha.pro';
+our $VERSION = '0.1.4';
+
+# Where staff circulate when Koha can't be reached:
+# the web app when the internet still works, the Windows app when it doesn't.
+our $APP_URL         = 'https://offlineplus.koha.pro';
+our $WINDOWS_APP_URL = 'https://github.com/magazinebrute/koha-offlineplus/releases/tag/desktop-preview';
 
 our $metadata = {
     name            => 'Koha OfflinePlus',
     author          => 'Koha OfflinePlus contributors',
     date_authored   => '2026-12-09',
-    date_updated    => '2026-12-09',
+    date_updated    => '2026-12-10',
     minimum_version => '24.05.00.000',
     maximum_version => undef,
     version         => $VERSION,
@@ -93,6 +97,7 @@ sub _tool_page {
         serials   => \%serials,
         version   => $VERSION,
         app_url   => $APP_URL,
+        windows_app_url => $WINDOWS_APP_URL,
     );
     $self->output_html( $template->output );
 }
@@ -153,6 +158,7 @@ sub _configure_page {
         smtp_server_id => $self->retrieve_data('smtp_server_id') // '',
         smtp_default  => $self->_default_smtp_label,
         app_url       => $APP_URL,
+        windows_app_url => $WINDOWS_APP_URL,
     );
     $self->output_html( $template->output );
 }
@@ -188,9 +194,14 @@ sub _email_export {
         text_body => <<"END",
 Here is this week's Koha OfflinePlus file for $branch.
 
-Keep it somewhere staff can find it. If Koha goes down, open
-$APP_URL and drop the attached file onto the page
-to keep checking items in and out.
+Keep it somewhere staff can find it. If Koha can't be reached:
+
+- Internet still working? Open $APP_URL
+  and drop the attached file onto the page to keep checking
+  items in and out.
+- No internet? Use the Koha OfflinePlus Windows app instead.
+  Install it ahead of time from:
+  $WINDOWS_APP_URL
 
 The file lists $export->{doc}{counts}{patrons} patrons and $export->{doc}{counts}{items} items.
 The data in this file is valid until $expires.
