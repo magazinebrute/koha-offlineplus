@@ -65,5 +65,10 @@ npm test              # in ui/
 
 ## Deploying
 
+Publishing a GitHub release tagged `v*` builds the image and pushes it to
+`ghcr.io/magazinebrute/koha-offlineplus` (public), which the Virtualmin recipe uses. Docker Hub
+(`texasman35/koha-offlineplus`) is updated too only when the `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN` repository secrets are set.
+
 Virtualmin Podman won't put two public web recipes at the root of one virtual server, so OfflinePlus
 runs on its own virtual server (`offlineplus.koha.pro`) with `BASE_PATH=/`.
