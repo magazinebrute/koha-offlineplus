@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { pickLanguage, fill, lookup } from './i18n.js';
+import { pickLanguage, fill, lookup, formatAmount } from './i18n.js';
 
 const dir = new URL('../i18n/', import.meta.url);
 const catalogues = Object.fromEntries(
@@ -57,4 +57,15 @@ test('every key the screens use exists in English', () => {
   for (const prefix of ['warning_', 'block_', 'tab_']) {
     assert.ok(Object.keys(catalogues.en).some((k) => k.startsWith(prefix)), prefix);
   }
+});
+
+test('money in the file\'s currency and the chosen language', () => {
+  const nb = (s) => s.replace(/\u00a0|\u202f/g, ' ');
+  assert.equal(formatAmount(1250, 'GBP', ['en']), '£12.50');
+  assert.equal(nb(formatAmount(1250, 'EUR', ['fr'])), '12,50 €');
+  assert.equal(nb(formatAmount(1250, 'EUR', ['es'])), '12,50 €');
+  assert.equal(formatAmount(1250, 'EUR', ['ga', 'en']), '€12.50');
+  assert.equal(formatAmount(123456, 'USD', ['en']), '$1,234.56');
+  assert.equal(formatAmount(1250, null, ['en']), '12.50', 'no currency, no sign');
+  assert.equal(formatAmount(1250, 'XYZZ', ['en']), '12.50', 'bad code, no sign');
 });

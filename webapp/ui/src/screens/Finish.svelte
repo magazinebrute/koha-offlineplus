@@ -1,7 +1,7 @@
 <script>
   import { app, getLedger, saveWorkstation, saveSettings, forget, download, fileName } from '../lib/store.svelte.js';
   import { localYMD, addDays } from '../lib/circ.js';
-  import { t, prettyDate } from '../lib/i18n.svelte.js';
+  import { t, prettyDate, formatMoney } from '../lib/i18n.svelte.js';
 
   let wsName = $state(app.workstation.name);
   let loan = $state(app.settings.loanDays);
@@ -33,7 +33,7 @@
       <div><dt>{t('stat_checkouts')}</dt><dd>{counts.checkout}</dd></div>
       <div><dt>{t('stat_checkins')}</dt><dd>{counts.return}</dd></div>
       <div><dt>{t('stat_renewals')}</dt><dd>{counts.renew}</dd></div>
-      <div><dt>{t('stat_payments')}</dt><dd>${(counts.cents / 100).toFixed(2)}</dd></div>
+      <div><dt>{t('stat_payments')}</dt><dd>{formatMoney(counts.cents, app.session.currency)}</dd></div>
     </dl>
     <ol style="margin:0; padding-left:22px; display:flex; flex-direction:column; gap:8px">
       <li>{t('finish_step1', { filename })}</li>

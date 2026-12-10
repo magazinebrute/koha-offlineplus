@@ -45,11 +45,17 @@ the keys that differ.
 3. Run the tests: `cd plugin && prove -I. -It/lib t/` and `cd webapp/ui && npm test`.
 4. Add the language to the splash text in `webapp/desktop/splash/index.html`.
 
+## Money
+
+Amounts use the currency of the export file (Koha's active currency, see
+[format.md](format.md)) and the number style of the chosen language and the browser's region:
+£12.50 in the UK, 12,50 € in France, €12.50 on Irish-language screens. Staff may type
+a decimal comma when recording a payment. Files from plugins older than 0.3.0 carry no currency,
+so amounts show without a sign.
+
 ## What is not translated yet
 
 - The plugin's name and one-line description in Koha's plugin list (Koha reads them from the
   plugin's metadata, which has one language).
-- Money is shown with a `$` sign whatever the language. Libraries in the UK, Ireland and the
-  euro area will want their own currency; that needs the currency in the export file first.
 - Plural forms use neutral wording such as "transaction(s)". Welsh, Gaelic and Irish have several
   plural forms; if reviewers find the wording awkward, the next step is gettext-style plurals.

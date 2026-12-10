@@ -15,7 +15,7 @@ use Koha::Plugin::Pro::Koha::OfflinePlus::Export;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Import;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(new_serial);
 
-our $VERSION = '0.2.0';
+our $VERSION = '0.3.0';
 
 # Where staff circulate when Koha can't be reached:
 # the web app when the internet still works, the Windows app when it doesn't.

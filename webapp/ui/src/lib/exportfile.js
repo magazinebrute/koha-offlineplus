@@ -69,6 +69,8 @@ export async function readExport(bytes, now = Date.now()) {
     branch: { code, name: str(doc.branch.name) || code },
     library_name: str(doc.library_name) || str(doc.branch.name) || code,
     timezone: str(doc.timezone) || 'UTC',
+    // ISO 4217, from Koha's active currency. Optional: older plugins don't send it.
+    currency: /^[A-Z]{3}$/.test(str(doc.currency) || '') ? doc.currency : null,
     created_at: new Date(created).toISOString(),
     expires_at: new Date(keepUntil).toISOString(),
     counts: { patrons: doc.patrons.length, items: doc.items.length },
