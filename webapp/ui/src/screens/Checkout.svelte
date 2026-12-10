@@ -1,7 +1,8 @@
 <script>
   import { app, getLedger, record } from '../lib/store.svelte.js';
   import PatronFind from '../lib/PatronFind.svelte';
-  import { addDays, localYMD, prettyDate, money, checkoutWarnings, WARNING_TEXT, BLOCK_TEXT } from '../lib/circ.js';
+  import { addDays, localYMD, money, checkoutWarnings } from '../lib/circ.js';
+  import { t, prettyDate, dateTime } from '../lib/i18n.svelte.js';
 
   let itemInput = $state('');
   let card = $state('');          // current patron card
@@ -29,7 +30,7 @@
     if (!b) return;
     itemInput = '';
     message = '';
-    if (!card) { message = 'Find the patron first.'; return; }
+    if (!card) { message = t('find_patron_first'); return; }
     const item = getLedger().item(b);
     if (item?.checked_out_to === card) { confirm = { barcode: b, warnings: [], renew: true }; return; }
     const warnings = checkoutWarnings(getLedger(), card, b);
@@ -44,7 +45,7 @@
       type: renew ? 'renew' : 'checkout', cardnumber: card, barcode, due_date: due,
       override: warnings.length ? true : undefined, warnings: warnings.length ? warnings : undefined,
     });
-    done = [{ barcode, title: item?.title || 'Not in the file', author: item?.author, due, renew, warnings }, ...done];
+    done = [{ barcode, title: item?.title || t('not_in_file'), author: item?.author, due, renew, warnings }, ...done];
     confirm = null;
     itemEl?.focus();
   }
@@ -63,28 +64,28 @@
       <div class="panel">
         {#if patron}
           <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start">
-            <div><div class="name">{patron.display_name}</div><div class="muted small">Card {patron.cardnumber} · {patron.category}</div></div>
-            {#if blocked}<span class="pill bad">Blocked</span>{:else}<span class="pill ok">Good to go</span>{/if}
+            <div><div class="name">{patron.display_name}</div><div class="muted small">{t('card_category', { card: patron.cardnumber, category: patron.category })}</div></div>
+            {#if blocked}<span class="pill bad">{t('blocked')}</span>{:else}<span class="pill ok">{t('good_to_go')}</span>{/if}
           </div>
           <dl class="stats">
-            <div><dt>Checked out</dt><dd>{current}</dd></div>
-            <div><dt>Fines and fees</dt><dd>${money(balance)}</dd></div>
-            <div><dt>Card expires</dt><dd style="font-size:18px">{patron.expiry_date ? prettyDate(patron.expiry_date) : 'Never'}</dd></div>
+            <div><dt>{t('stat_checked_out')}</dt><dd>{current}</dd></div>
+            <div><dt>{t('tab_fines')}</dt><dd>${money(balance)}</dd></div>
+            <div><dt>{t('card_expires')}</dt><dd style="font-size:18px">{patron.expiry_date ? prettyDate(patron.expiry_date) : t('never')}</dd></div>
           </dl>
           {#if blocked}
             <div class="note bad" role="alert">
               <div>
-                <strong>{patron.blocks.map((b) => BLOCK_TEXT[b] || b).join(', ')}.</strong>
+                <strong>{patron.blocks.map((b) => t(`block_${b}`)).join(', ')}.</strong>
                 {#if !accepted}
-                  Check with a supervisor before lending.
-                  <div style="margin-top:8px"><button class="btn quiet" onclick={() => { accepted = true; setTimeout(() => itemEl?.focus()); }}>Lend anyway</button></div>
-                {:else} Lending anyway; Koha will note it.{/if}
+                  {t('check_supervisor')}
+                  <div style="margin-top:8px"><button class="btn quiet" onclick={() => { accepted = true; setTimeout(() => itemEl?.focus()); }}>{t('lend_anyway')}</button></div>
+                {:else} {t('lending_anyway')}{/if}
               </div>
             </div>
           {/if}
         {:else}
-          <div class="name">Card {card}</div>
-          <div class="note warn">This card is not in the file. It may be from another branch. You can still lend; Koha matches the card when the file is imported.</div>
+          <div class="name">{t('card_title', { card })}</div>
+          <div class="note warn">{t('card_not_in_file')}</div>
         {/if}
       </div>
     {/if}
@@ -92,14 +93,14 @@
 
   <section class="panel wide">
     <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px">
-      <h2>{patron ? `Checking out to ${patron.display_name}` : card ? `Checking out to card ${card}` : 'Check out'}</h2>
-      <span class="muted small">Due {prettyDate(due)} ({app.settings.loanDays} days) · <a href="#settings" onclick={(e) => { e.preventDefault(); app.tab = 'finish'; }}>change</a></span>
+      <h2>{patron ? t('checking_out_to', { name: patron.display_name }) : card ? t('checking_out_to_card', { card }) : t('tab_checkout')}</h2>
+      <span class="muted small">{t('due_days', { date: prettyDate(due), days: app.settings.loanDays })} · <a href="#settings" onclick={(e) => { e.preventDefault(); app.tab = 'finish'; }}>{t('change')}</a></span>
     </div>
     <form onsubmit={scanItem}>
-      <label class="big" for="item">Item barcode</label>
+      <label class="big" for="item">{t('item_barcode')}</label>
       <div class="scan">
-        <input id="item" bind:this={itemEl} bind:value={itemInput} placeholder={card ? 'Scan an item' : 'Find a patron first'} autocomplete="off" disabled={!card || (blocked && !accepted) || !!confirm} />
-        <button class="btn" disabled={!card || (blocked && !accepted) || !!confirm}>Add</button>
+        <input id="item" bind:this={itemEl} bind:value={itemInput} placeholder={card ? t('scan_item') : t('find_patron_placeholder')} autocomplete="off" disabled={!card || (blocked && !accepted) || !!confirm} />
+        <button class="btn" disabled={!card || (blocked && !accepted) || !!confirm}>{t('add')}</button>
       </div>
     </form>
     {#if message}<div class="note bad" role="alert">{message}</div>{/if}
@@ -108,13 +109,13 @@
       <div class="note warn" role="alert">
         <div>
           {#if confirm.renew}
-            <strong>{confirm.barcode} is already checked out to this patron.</strong> Renew it until {prettyDate(due)}?
+            <strong>{t('already_out_to_patron', { barcode: confirm.barcode })}</strong> {t('renew_until', { date: prettyDate(due) })}
           {:else}
-            <strong>{confirm.barcode}:</strong> {confirm.warnings.filter((w) => !['patron_blocked','unknown_patron'].includes(w)).map((w) => WARNING_TEXT[w]).join(' ')}
+            <strong>{confirm.barcode}:</strong> {confirm.warnings.filter((w) => !['patron_blocked','unknown_patron'].includes(w)).map((w) => t(`warning_${w}`)).join(' ')}
           {/if}
           <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
-            <button class="btn" onclick={() => commit(confirm.barcode, confirm.warnings, confirm.renew)}>{confirm.renew ? 'Renew' : 'Check out anyway'}</button>
-            <button class="btn quiet" onclick={() => { confirm = null; itemEl?.focus(); }}>Cancel</button>
+            <button class="btn" onclick={() => commit(confirm.barcode, confirm.warnings, confirm.renew)}>{confirm.renew ? t('renew') : t('checkout_anyway')}</button>
+            <button class="btn quiet" onclick={() => { confirm = null; itemEl?.focus(); }}>{t('cancel')}</button>
           </div>
         </div>
       </div>
@@ -122,33 +123,33 @@
 
     <div class="scroll">
       <table>
-        <thead><tr><th>Title</th><th>Barcode</th><th class="r">Due</th></tr></thead>
+        <thead><tr><th>{t('col_title')}</th><th>{t('col_barcode')}</th><th class="r">{t('col_due')}</th></tr></thead>
         <tbody>
           {#each done as d (d.barcode + d.due + d.renew)}
             <tr>
               <td><strong>{d.title}</strong>{#if d.author}<div class="muted small">{d.author}</div>{/if}
-                {#if d.renew}<span class="pill ok">Renewed</span>{/if}{#if d.warnings.length}<span class="pill warn">Override</span>{/if}</td>
+                {#if d.renew}<span class="pill ok">{t('renewed')}</span>{/if}{#if d.warnings.length}<span class="pill warn">{t('override')}</span>{/if}</td>
               <td>{d.barcode}</td>
               <td class="r">{prettyDate(d.due)}</td>
             </tr>
           {:else}
-            <tr><td colspan="3" class="empty">Items you scan appear here.</td></tr>
+            <tr><td colspan="3" class="empty">{t('checkout_empty')}</td></tr>
           {/each}
         </tbody>
       </table>
     </div>
     <div class="row-end">
-      <button class="btn quiet" disabled={!done.length} onclick={() => window.print()}>Print receipt</button>
-      <button class="btn go" disabled={!card} onclick={nextPatron}>Done, next patron</button>
+      <button class="btn quiet" disabled={!done.length} onclick={() => window.print()}>{t('print_receipt')}</button>
+      <button class="btn go" disabled={!card} onclick={nextPatron}>{t('next_patron')}</button>
     </div>
   </section>
 </div>
 
 <div class="receipt">
   <h2>{app.session.branch.name}</h2>
-  <p>{patron?.display_name || `Card ${card}`}<br />{new Date().toLocaleString()}</p>
+  <p>{patron?.display_name || t('card_title', { card })}<br />{dateTime()}</p>
   <table>
-    <tbody>{#each done as d}<tr><td>{d.title}<br />{d.barcode}</td><td class="r">Due {prettyDate(d.due)}</td></tr>{/each}</tbody>
+    <tbody>{#each done as d}<tr><td>{d.title}<br />{d.barcode}</td><td class="r">{t('due_date', { date: prettyDate(d.due) })}</td></tr>{/each}</tbody>
   </table>
-  <p>Thank you!</p>
+  <p>{t('thank_you')}</p>
 </div>

@@ -14,38 +14,40 @@ use Koha::DateUtils qw(dt_from_string);
 use Koha::Items;
 use Koha::Patrons;
 
+use Koha::Plugin::Pro::Koha::OfflinePlus::I18N;
 use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(
     decode_file check_transactions_doc parse_koc merge_transactions parse_rfc3339
 );
 
 # files: [ { name => 'x.json', bytes => '...' }, ... ]
 # branchcode: the branch picked in the dropdown (used for .koc files, checked against serials).
+# i18n: an OfflinePlus::I18N translator for the report's messages (English if left out).
 # Returns a report hashref for the template.
 sub run {
     my (%args)     = @_;
     my $plugin     = $args{plugin};
     my $branchcode = $args{branchcode};
     my $loan_days  = $args{koc_loan_days} || 14;
+    my $T          = $args{i18n} || Koha::Plugin::Pro::Koha::OfflinePlus::I18N->new('en');
 
     my $serial = $plugin->serial_for($branchcode);
     my ( @batches, @file_errors );
 
     for my $f ( @{ $args{files} } ) {
-        my ( $kind, $payload ) = eval { decode_file( $f->{bytes} ) };
+        my ( $kind, $payload ) = eval { decode_file( $f->{bytes}, $T ) };
         if ( my $e = $@ ) { push @file_errors, { file => $f->{name}, errors => [$e] }; next }
 
         if ( $kind eq 'koc' ) {
             my $offset = DateTime->now( time_zone => C4::Context->tz )->offset;
-            my ( $tx, $bad ) = parse_koc( $payload, offset_seconds => $offset, loan_days => $loan_days );
+            my ( $tx, $bad ) = parse_koc( $payload, offset_seconds => $offset, loan_days => $loan_days, i18n => $T );
             push @file_errors, { file => $f->{name}, errors => $bad } if @$bad;
             push @batches, { workstation => "$f->{name} (.koc)", transactions => $tx, file => $f->{name} };
             next;
         }
 
-        my @errs = check_transactions_doc($payload);
+        my @errs = check_transactions_doc( $payload, $T );
         if ( !@errs && $payload->{serial} ne $serial ) {
-            push @errs, sprintf 'This file belongs to %s, not the branch you selected.',
-                ( $payload->{branch}{name} // 'another branch' );
+            push @errs, $T->t( 'import_wrong_branch', branch => $payload->{branch}{name} // $T->t('another_branch') );
         }
         if (@errs) { push @file_errors, { file => $f->{name}, errors => \@errs }; next }
         push @batches, {
@@ -64,7 +66,7 @@ sub run {
     my %issued_here;    # barcode => cardnumber, for checkouts made by this import
     my %by_ws;
     for my $t (@$merged) {
-        my ( $status, $message ) = _apply( $t, $branchcode, \%issued_here );
+        my ( $status, $message ) = _apply( $t, $branchcode, \%issued_here, $T );
         $plugin->record_processed( $t, $serial, $status, $message );
         my $ws = $by_ws{ $t->{workstation} } //= { name => $t->{workstation}, applied => 0, failed => 0, skipped => 0, problems => [] };
         $ws->{$status}++;
@@ -81,35 +83,35 @@ sub run {
 }
 
 sub _apply {
-    my ( $t, $branchcode, $issued_here ) = @_;
+    my ( $t, $branchcode, $issued_here, $T ) = @_;
     my ( $status, $message ) = ( 'applied', undef );
     eval {
         Koha::Database->schema->txn_do( sub {
-            ( $status, $message ) = _apply_one( $t, $branchcode, $issued_here );
+            ( $status, $message ) = _apply_one( $t, $branchcode, $issued_here, $T );
         } );
         1;
     } or do {
         my $e = "$@";
         $e =~ s/ at \S+ line \d+.*//s;
-        ( $status, $message ) = ( 'failed', "Koha refused this: $e" );
+        ( $status, $message ) = ( 'failed', $T->t( 'koha_refused', error => $e ) );
     };
     return ( $status, $message );
 }
 
 sub _apply_one {
-    my ( $t, $branchcode, $issued_here ) = @_;
+    my ( $t, $branchcode, $issued_here, $T ) = @_;
     my $at = _dt( $t->{at} );
 
     if ( $t->{type} eq 'return' ) {
         my $item = Koha::Items->search( { barcode => $t->{barcode} } )->next
-            or return ( 'failed', "No item with barcode $t->{barcode}." );
+            or return ( 'failed', $T->t( 'no_item', barcode => $t->{barcode} ) );
         my ( $done, $msgs ) = AddReturn( $t->{barcode}, $branchcode, undef, $at );
         delete $issued_here->{ $t->{barcode} };
-        return ( 'applied', $msgs && $msgs->{NotIssued} ? 'Item was not checked out in Koha.' : undef );
+        return ( 'applied', $msgs && $msgs->{NotIssued} ? $T->t('return_not_out') : undef );
     }
 
     my $patron = Koha::Patrons->search( { cardnumber => $t->{cardnumber} } )->next
-        or return ( 'failed', "No patron with card number $t->{cardnumber}." );
+        or return ( 'failed', $T->t( 'no_patron', card => $t->{cardnumber} ) );
 
     if ( $t->{type} eq 'payment' ) {
         my @lines;
@@ -133,13 +135,13 @@ sub _apply_one {
     }
 
     my $item = Koha::Items->search( { barcode => $t->{barcode} } )->next
-        or return ( 'failed', "No item with barcode $t->{barcode}." );
+        or return ( 'failed', $T->t( 'no_item', barcode => $t->{barcode} ) );
     my $due = dt_from_string( "$t->{due_date} 23:59:00", 'sql' );
 
     if ( $t->{type} eq 'renew' ) {
         my $checkout = Koha::Checkouts->search( { itemnumber => $item->itemnumber } )->next;
-        return ( 'failed', 'Item is not checked out, so it cannot be renewed.' ) unless $checkout;
-        return ( 'failed', 'Item is checked out to a different patron.' )
+        return ( 'failed', $T->t('renew_not_out') ) unless $checkout;
+        return ( 'failed', $T->t('renew_other_patron') )
             unless $checkout->borrowernumber == $patron->borrowernumber;
         _renew( $patron, $item, $branchcode, $due, $at );
         return ( 'applied', undef );
@@ -149,17 +151,17 @@ sub _apply_one {
     my $current = Koha::Checkouts->search( { itemnumber => $item->itemnumber } )->next;
     if ($current) {
         if ( $current->borrowernumber == $patron->borrowernumber ) {
-            return ( 'skipped', 'Already checked out to this patron.' );
+            return ( 'skipped', $T->t('already_out') );
         }
         if ( my $other = $issued_here->{ $t->{barcode} } ) {
-            return ( 'failed', "Conflict: also checked out offline to card $other with no return in between. Check the item and fix it by hand." );
+            return ( 'failed', $T->t( 'conflict', card => $other ) );
         }
         AddReturn( $t->{barcode}, $branchcode, undef, $at );
     }
     my @notes;
-    push @notes, 'Item was marked lost in Koha.'      if $item->itemlost;
-    push @notes, 'Item was marked withdrawn in Koha.' if $item->withdrawn;
-    push @notes, 'Checked out offline despite a warning: ' . join( ', ', @{ $t->{warnings} } ) . '.'
+    push @notes, $T->t('note_lost') if $item->itemlost;
+    push @notes, $T->t('note_withdrawn') if $item->withdrawn;
+    push @notes, $T->t( 'note_override', warnings => join( ', ', @{ $t->{warnings} } ) )
         if $t->{override} && ref $t->{warnings} eq 'ARRAY' && @{ $t->{warnings} };
     AddIssue( $patron, $t->{barcode}, $due, undef, $at );
     $issued_here->{ $t->{barcode} } = $t->{cardnumber};

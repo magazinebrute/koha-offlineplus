@@ -1,5 +1,5 @@
 [% INCLUDE 'doc-head-open.inc' %]
-<title>Koha OfflinePlus settings &rsaquo; Plugins &rsaquo; Koha</title>
+<title>[% T.settings_title | html %] &rsaquo; [% T.crumb_plugins | html %] &rsaquo; Koha</title>
 [% INCLUDE 'doc-head-close.inc' %]
 <style>
 .kp{max-width:1100px}
@@ -27,39 +27,38 @@
 
 <nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumb">
   <ol>
-    <li><a href="/cgi-bin/koha/mainpage.pl">Home</a></li>
-    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a></li>
-    <li><a href="#" aria-current="page">Koha OfflinePlus settings</a></li>
+    <li><a href="/cgi-bin/koha/mainpage.pl">[% T.crumb_home | html %]</a></li>
+    <li><a href="/cgi-bin/koha/plugins/plugins-home.pl">[% T.crumb_plugins | html %]</a></li>
+    <li><a href="#" aria-current="page">[% T.settings_title | html %]</a></li>
   </ol>
 </nav>
+
+[% app_link = BLOCK %]<a href="[% app_url | html %]" target="_blank" rel="noopener">[% app_url | html %]</a>[% END %]
+[% windows_link = BLOCK %]<a href="[% windows_app_url | html %]" target="_blank" rel="noopener">[% T.windows_app | html %]</a>[% END %]
 
 <div class="main container-fluid kp">
   <div class="kp-brand">
     <svg width="44" height="44" viewBox="0 0 120 120" aria-hidden="true"><path d="M14.7 52.7 A64 64 0 0 1 105.3 52.7" fill="none" stroke="#7d93b2" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 16"/><path d="M28.9 66.9 A44 44 0 0 1 91.1 66.9" fill="none" stroke="#1d4f8f" stroke-width="10" stroke-linecap="round"/><path d="M43 81 A24 24 0 0 1 77 81" fill="none" stroke="#002f65" stroke-width="10" stroke-linecap="round"/><rect x="56" y="86" width="8" height="24" rx="4" fill="#1f9a55"/><rect x="48" y="94" width="24" height="8" rx="4" fill="#1f9a55"/></svg>
-    <h1>Koha <span class="kp-off">Offline</span><span class="kp-plus">Plus</span> settings</h1>
+    <h1>Koha <span class="kp-off">Offline</span><span class="kp-plus">Plus</span> [% T.settings_word | html %]</h1>
   </div>
 
-  [% IF sent %]<div class="alert alert-success">Sent this week's file for [% sent | html %].</div>
-  [% ELSIF send_error %]<div class="alert alert-warning">The email was not sent: [% send_error | html %]</div>
-  [% ELSIF saved %]<div class="alert alert-success">Settings saved.</div>[% END %]
+  [% IF sent %]<div class="alert alert-success">[% i18n.t('sent', branch => sent) | html %]</div>
+  [% ELSIF send_error %]<div class="alert alert-warning">[% i18n.t('send_error', error => send_error) | html %]</div>
+  [% ELSIF saved %]<div class="alert alert-success">[% T.saved | html %]</div>[% END %]
 
   <form method="post" action="/cgi-bin/koha/plugins/run.pl">
     [% INCLUDE 'csrf-token.inc' %]
     <input type="hidden" name="class" value="[% CLASS | html %]">
     <input type="hidden" name="method" value="configure">
     <input type="hidden" name="op" value="cud-save">
-    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Save settings</button>
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">[% T.save_settings | html %]</button>
 
     <section class="kp-card">
-      <h2>Weekly email</h2>
-      <p>Each library with an address gets a fresh compressed KohaPlus file once a week, so it always has one ready
-        if Koha goes down. It is sent by Koha's nightly plugin job (<code>misc/cronjobs/plugins_nightly.pl</code>),
-        which is part of Koha's standard crontab, on the day you choose. Separate several addresses with commas.
-        The email tells staff to load the file at <a href="[% app_url | html %]" target="_blank" rel="noopener">[% app_url | html %]</a>,
-        or in the <a href="[% windows_app_url | html %]" target="_blank" rel="noopener">Windows app</a> if the internet is down too.</p>
+      <h2>[% T.weekly_heading | html %]</h2>
+      <p>[% i18n.html('weekly_body', cron => '<code>misc/cronjobs/plugins_nightly.pl</code>', app_link => app_link, windows_link => windows_link) %]</p>
       <div class="table-responsive">
       <table class="table">
-        <thead><tr><th>Library</th><th>Send to</th><th>Day</th><th></th></tr></thead>
+        <thead><tr><th>[% T.col_library | html %]</th><th>[% T.col_send_to | html %]</th><th>[% T.col_day | html %]</th><th>[% T.col_language | html %]</th><th></th></tr></thead>
         <tbody>
         [% FOREACH lib IN libraries %]
           [% SET s = schedules.${lib.branchcode} %]
@@ -67,12 +66,18 @@
             <td><label for="emails_[% lib.branchcode | html %]">[% lib.branchname | html %]</label></td>
             <td><input type="text" id="emails_[% lib.branchcode | html %]" name="emails_[% lib.branchcode | html %]"
                  value="[% s.emails.join(', ') | html %]" placeholder="desk@school.example.org"></td>
-            <td><select name="weekday_[% lib.branchcode | html %]" aria-label="Day for [% lib.branchname | html %]">
+            <td><select name="weekday_[% lib.branchcode | html %]" aria-label="[% i18n.t('day_for', library => lib.branchname) | html %]">
               [% FOREACH d IN weekdays %]
                 <option value="[% d.value | html %]" [% IF (s && s.weekday == d.value) || (!s && d.value == 1) %]selected[% END %]>[% d.name | html %]</option>
               [% END %]
             </select></td>
-            <td><button type="submit" name="send_now" value="[% lib.branchcode | html %]" class="btn btn-default btn-sm">Save and send now</button></td>
+            <td><select name="lang_[% lib.branchcode | html %]" aria-label="[% i18n.t('language_for', library => lib.branchname) | html %]">
+              [% SET chosen = s.lang || default_lang %]
+              [% FOREACH l IN languages %]
+                <option value="[% l.code | html %]" [% IF l.code == chosen %]selected[% END %]>[% l.name | html %]</option>
+              [% END %]
+            </select></td>
+            <td><button type="submit" name="send_now" value="[% lib.branchcode | html %]" class="btn btn-default btn-sm">[% T.send_now | html %]</button></td>
           </tr>
         [% END %]
         </tbody>
@@ -81,36 +86,36 @@
     </section>
 
     <section class="kp-card">
-      <h2>Email server</h2>
-      <p><label for="smtp_server_id">Send the weekly email through</label><br>
+      <h2>[% T.smtp_heading | html %]</h2>
+      <p><label for="smtp_server_id">[% T.smtp_label | html %]</label><br>
         <select id="smtp_server_id" name="smtp_server_id">
-          <option value="">Koha default: [% smtp_default | html %]</option>
+          <option value="">[% i18n.t('smtp_default', server => smtp_default) | html %]</option>
           [% FOREACH srv IN smtp_servers %]
             <option value="[% srv.id | html %]" [% IF smtp_server_id == srv.id %]selected[% END %]>[% srv.name | html %] ([% srv.host | html %]:[% srv.port | html %])</option>
           [% END %]
         </select></p>
-      <p class="kp-hint">Servers come from <a href="/cgi-bin/koha/admin/smtp_servers.pl">Administration › SMTP servers</a>.
-        The "From" address is Koha's <code>KohaAdminEmailAddress</code> preference. Use "Save and send now" above to test.</p>
+      [% smtp_link = BLOCK %]<a href="/cgi-bin/koha/admin/smtp_servers.pl">[% T.smtp_link | html %]</a>[% END %]
+      <p class="kp-hint">[% i18n.html('smtp_hint', smtp_link => smtp_link, pref => '<code>KohaAdminEmailAddress</code>') %]</p>
     </section>
 
     <section class="kp-card">
-      <h2>Old .koc files</h2>
-      <p><label for="koc_loan_days">Loan period for imported .koc checkouts (days)</label><br>
+      <h2>[% T.koc_heading | html %]</h2>
+      <p><label for="koc_loan_days">[% T.koc_label | html %]</label><br>
         <input type="number" id="koc_loan_days" name="koc_loan_days" value="[% koc_loan_days | html %]" min="1" max="365"></p>
-      <p class="kp-hint">Koha's old .koc files carry no due date. KohaPlus files carry their own.</p>
+      <p class="kp-hint">[% T.koc_hint | html %]</p>
     </section>
 
-    <button type="submit" class="btn btn-primary kp-btn">Save settings</button>
+    <button type="submit" class="btn btn-primary kp-btn">[% T.save_settings | html %]</button>
   </form>
 
   [% IF log.size %]
   <section class="kp-card kp-report">
-    <h2>Recent exports</h2>
+    <h2>[% T.log_heading | html %]</h2>
     <table class="table table-striped">
-      <thead><tr><th>When</th><th>Library</th><th>How</th><th>Sent to</th><th>Patrons</th><th>Items</th></tr></thead>
+      <thead><tr><th>[% T.log_when | html %]</th><th>[% T.col_library | html %]</th><th>[% T.log_how | html %]</th><th>[% T.log_sent_to | html %]</th><th>[% T.log_patrons | html %]</th><th>[% T.log_items | html %]</th></tr></thead>
       <tbody>
       [% FOREACH l IN log %]
-        <tr><td>[% l.created_on | html %]</td><td>[% l.branchcode | html %]</td><td>[% l.action | html %]</td>
+        <tr><td>[% l.created_on | html %]</td><td>[% l.branchcode | html %]</td><td>[% i18n.t('log_' _ l.action) | html %]</td>
           <td>[% l.recipients | html %]</td><td>[% l.patrons | html %]</td><td>[% l.items | html %]</td></tr>
       [% END %]
       </tbody>

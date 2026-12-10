@@ -1,18 +1,14 @@
 <script>
   import { app } from '../lib/store.svelte.js';
-  import { prettyDate } from '../lib/circ.js';
+  import { t, prettyDate } from '../lib/i18n.svelte.js';
   import Mark from '../lib/Mark.svelte';
+  import LanguagePicker from '../lib/LanguagePicker.svelte';
 
-  const tabs = [
-    ['checkout', 'Check out'],
-    ['checkin', 'Check in'],
-    ['fines', 'Fines and fees'],
-    ['finish', 'Send to Koha'],
-  ];
+  const tabs = ['checkout', 'checkin', 'fines', 'finish'];
   let status = $derived(
-    !app.online ? { dot: '#ff8a7a', text: `Server unreachable · ${app.pending} saved on this computer` }
-    : app.pending ? { dot: '#ffb547', text: `Saving ${app.pending}…` }
-    : { dot: '#3fd27f', text: `All saved · data kept until ${prettyDate(app.session.expires_at)}` }
+    !app.online ? { dot: '#ff8a7a', text: t('status_offline', { count: app.pending }) }
+    : app.pending ? { dot: '#ffb547', text: t('status_saving', { count: app.pending }) }
+    : { dot: '#3fd27f', text: t('status_saved', { date: prettyDate(app.session.expires_at) }) }
   );
 </script>
 
@@ -21,10 +17,11 @@
     <div class="brand"><Mark dark /><span class="display">Koha <span style="color:#5fb0ff">Offline</span><span style="color:#3fd27f">Plus</span></span></div>
     <div class="branch">{app.session.branch.name}</div>
     <div class="status" aria-live="polite"><span class="dot" style="background:{status.dot}"></span>{status.text}</div>
+    <LanguagePicker dark />
   </div>
-  <nav aria-label="Sections">
-    {#each tabs as [id, label]}
-      <button class:on={app.tab === id} aria-current={app.tab === id ? 'page' : undefined} onclick={() => (app.tab = id)}>{label}</button>
+  <nav aria-label={t('nav_label')}>
+    {#each tabs as id}
+      <button class:on={app.tab === id} aria-current={app.tab === id ? 'page' : undefined} onclick={() => (app.tab = id)}>{t(`tab_${id}`)}</button>
     {/each}
   </nav>
 </header>

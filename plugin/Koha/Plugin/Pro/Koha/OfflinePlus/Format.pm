@@ -11,6 +11,8 @@ use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use JSON ();
 use MIME::Base64 qw(encode_base64);
 
+use Koha::Plugin::Pro::Koha::OfflinePlus::I18N;
+
 use Exporter 'import';
 our @EXPORT_OK = qw(
     random_bytes uuid_v4 new_serial new_access_key
@@ -28,6 +30,9 @@ my $UUID_RE   = qr/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a
 my $SERIAL_RE = qr/^kp-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 my $TS_RE     = qr/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 my $DATE_RE   = qr/^\d{4}-\d{2}-\d{2}$/;
+
+# Messages come from the I18N catalogue. Callers may pass a translator; English otherwise.
+sub _i18n { $_[0] // Koha::Plugin::Pro::Koha::OfflinePlus::I18N->new('en') }
 my $MONEY_RE  = qr/^-?\d+\.\d{2}$/;
 
 sub random_bytes {
@@ -133,59 +138,60 @@ sub is_gzip {
 # Unpacks gzip if needed and classifies the file.
 # Returns ( kind, payload ): ('json', $hashref) or ('koc', $text). Dies with a readable message.
 sub decode_file {
-    my ($bytes) = @_;
-    die "The file is empty.\n" unless defined $bytes && length $bytes;
+    my ( $bytes, $i18n ) = @_;
+    my $T = _i18n($i18n);
+    die $T->t('file_empty') . "\n" unless defined $bytes && length $bytes;
     if ( is_gzip($bytes) ) {
         my $plain;
-        gunzip( \$bytes => \$plain ) or die "The file looks compressed but could not be unpacked: $GunzipError\n";
+        gunzip( \$bytes => \$plain ) or die $T->t( 'file_gunzip', error => $GunzipError ) . "\n";
         $bytes = $plain;
     }
     $bytes =~ s/^\xEF\xBB\xBF//;    # BOM
     if ( $bytes =~ /^\s*\{/ ) {
         my $doc = eval { JSON->new->utf8->decode($bytes) };
-        die "The file is not valid JSON.\n" unless ref $doc eq 'HASH';
+        die $T->t('file_bad_json') . "\n" unless ref $doc eq 'HASH';
         return ( 'json', $doc );
     }
     return ( 'koc', $bytes ) if $bytes =~ /^Version=/ || $bytes =~ /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[^\t]*\t(?:issue|return|payment)\t/m;
-    die "This is not a KohaPlus transactions file or a Koha .koc file.\n";
+    die $T->t('file_unknown') . "\n";
 }
 
 # Checks a transactions document. Returns a list of problems; empty means OK.
 sub check_transactions_doc {
-    my ($doc) = @_;
+    my ( $doc, $i18n ) = @_;
+    my $T = _i18n($i18n);
     my @err;
-    return ('Not a JSON object.') unless ref $doc eq 'HASH';
+    return ( $T->t('doc_not_object') ) unless ref $doc eq 'HASH';
     if ( ( $doc->{format} // '' ) eq $EXPORT_FORMAT ) {
-        return ('This is an export file. Import takes the transactions file from your offline circulation app.');
+        return ( $T->t('doc_is_export') );
     }
-    push @err, 'Unknown file format.' unless ( $doc->{format} // '' ) eq $TX_FORMAT;
-    push @err, 'This file was made by a newer version of OfflinePlus. Please update the plugin.'
+    push @err, $T->t('doc_unknown_format') unless ( $doc->{format} // '' ) eq $TX_FORMAT;
+    push @err, $T->t('doc_newer')
         if ( $doc->{version} // 0 ) > $VERSION_MAX;
-    push @err, 'Missing or malformed serial.' unless ( $doc->{serial} // '' ) =~ $SERIAL_RE;
-    push @err, 'Missing workstation.' unless ref $doc->{workstation} eq 'HASH' && length( $doc->{workstation}{name} // '' );
-    push @err, 'Missing transactions list.' unless ref $doc->{transactions} eq 'ARRAY';
+    push @err, $T->t('doc_bad_serial') unless ( $doc->{serial} // '' ) =~ $SERIAL_RE;
+    push @err, $T->t('doc_no_workstation') unless ref $doc->{workstation} eq 'HASH' && length( $doc->{workstation}{name} // '' );
+    push @err, $T->t('doc_no_transactions') unless ref $doc->{transactions} eq 'ARRAY';
     return @err if @err;
 
     my $i = 0;
     for my $t ( @{ $doc->{transactions} } ) {
         $i++;
         my $type = $t->{type} // '';
-        my $where = "Transaction $i";
-        push @err, "$where has no valid id." unless ( $t->{id} // '' ) =~ $UUID_RE;
-        push @err, "$where has an unknown type." unless $type =~ /^(?:checkout|return|renew|payment)$/;
-        push @err, "$where has no valid time." unless parse_rfc3339( $t->{at} );
+        push @err, $T->t( 'tx_bad_id', n => $i ) unless ( $t->{id} // '' ) =~ $UUID_RE;
+        push @err, $T->t( 'tx_bad_type', n => $i ) unless $type =~ /^(?:checkout|return|renew|payment)$/;
+        push @err, $T->t( 'tx_bad_time', n => $i ) unless parse_rfc3339( $t->{at} );
         if ( $type =~ /^(?:checkout|renew|payment)$/ ) {
-            push @err, "$where has no card number." unless length( $t->{cardnumber} // '' );
+            push @err, $T->t( 'tx_no_card', n => $i ) unless length( $t->{cardnumber} // '' );
         }
         if ( $type =~ /^(?:checkout|return|renew)$/ ) {
-            push @err, "$where has no barcode." unless length( $t->{barcode} // '' );
+            push @err, $T->t( 'tx_no_barcode', n => $i ) unless length( $t->{barcode} // '' );
         }
         if ( $type =~ /^(?:checkout|renew)$/ ) {
-            push @err, "$where has no valid due date." unless ( $t->{due_date} // '' ) =~ $DATE_RE;
+            push @err, $T->t( 'tx_bad_due', n => $i ) unless ( $t->{due_date} // '' ) =~ $DATE_RE;
         }
         if ( $type eq 'payment' ) {
-            push @err, "$where has no valid amount." unless ( $t->{amount} // '' ) =~ $MONEY_RE && $t->{amount} > 0;
-            push @err, "$where has no payment type." unless length( $t->{payment_type} // '' );
+            push @err, $T->t( 'tx_bad_amount', n => $i ) unless ( $t->{amount} // '' ) =~ $MONEY_RE && $t->{amount} > 0;
+            push @err, $T->t( 'tx_no_payment_type', n => $i ) unless length( $t->{payment_type} // '' );
         }
     }
     return @err;
@@ -197,6 +203,7 @@ sub parse_koc {
     my ( $text, %opt ) = @_;
     my $offset   = $opt{offset_seconds} // 0;
     my $due_days = $opt{loan_days} // 14;
+    my $T        = _i18n( $opt{i18n} );
     my ( @tx, @bad );
     my $n = 0;
     for my $line ( split /\r?\n/, $text ) {
@@ -204,7 +211,7 @@ sub parse_koc {
         next if $line =~ /^\s*$/ || $line =~ /^Version=/;
         my @f = split /\t/, $line;
         my ( $date, $hms ) = ( $f[0] // '' ) =~ /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/;
-        unless ($date) { push @bad, "Line $n: unreadable date."; next }
+        unless ($date) { push @bad, $T->t( 'koc_bad_date', n => $n ); next }
         my $action = $f[1] // '';
         my %t = ( at => rfc3339( $date, $hms, $offset ), source => 'koc' );
         if ( $action eq 'issue' && @f >= 4 ) {
@@ -214,7 +221,7 @@ sub parse_koc {
         } elsif ( $action eq 'payment' && @f >= 4 ) {
             %t = ( %t, type => 'payment', cardnumber => $f[2], amount => money( $f[3] ), payment_type => 'CASH' );
         } else {
-            push @bad, "Line $n: unknown action '$action'.";
+            push @bad, $T->t( 'koc_bad_action', n => $n, action => $action );
             next;
         }
         $t{id} = _id_from_text("koc\t$line");

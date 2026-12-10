@@ -26,6 +26,15 @@ Open **Tools › Koha OfflinePlus**:
    replays them through Koha's circulation. Anything already imported is skipped, and anything that
    needs a person (conflicts, unknown barcodes) is listed in the results.
 
+## Languages
+
+The plugin's pages follow the language each staff member picks in Koha's staff interface
+(Koha's `LANG`). Spanish, French, Welsh, Scottish Gaelic and Irish ship with it; a region such as
+`es-ES` or `fr-CA` uses the base language, and anything without a translation shows in English.
+The weekly email has its own language for each library, set on the **Configure** page; it starts
+as the first language in Koha's `language` system preference. See
+[docs/translating.md](../docs/translating.md) to add or fix a language.
+
 ## What it stores
 
 | Table | Purpose |
@@ -38,6 +47,6 @@ Open **Tools › Koha OfflinePlus**:
 
 ```
 cd plugin
-prove -I. -It/lib t/        # format tests, no Koha needed
+prove -I. -It/lib t/        # format and translation tests, no Koha needed
 ./build.sh
 ```

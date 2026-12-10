@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { app, start } from './lib/store.svelte.js';
+  import { t } from './lib/i18n.svelte.js';
   import Header from './screens/Header.svelte';
   import Load from './screens/Load.svelte';
   import Checkout from './screens/Checkout.svelte';
@@ -12,7 +13,7 @@
 </script>
 
 {#if app.phase === 'starting'}
-  <main><p class="muted">Loading…</p></main>
+  <main><p class="muted">{t('loading')}</p></main>
 {:else if app.phase === 'load'}
   <Load />
 {:else}

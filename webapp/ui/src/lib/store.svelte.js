@@ -2,6 +2,7 @@
 // Every scan is saved in this browser first, so a dropped connection loses nothing.
 
 import { Ledger, localStamp, uuid } from './circ.js';
+import { t, serverMessage } from './i18n.svelte.js';
 
 const WS_KEY = 'kp-workstation';
 const SETTINGS_KEY = 'kp-settings';
@@ -45,8 +46,8 @@ export const getLedger = () => ledger;
 async function api(path, opts = {}) {
   const r = await fetch(`api/${path}`, { credentials: 'same-origin', ...opts });
   if (!r.ok) {
-    let msg = `The server answered ${r.status}.`;
-    try { msg = (await r.json()).error || msg; } catch { /* not JSON */ }
+    let msg = t('server_status', { status: r.status });
+    try { msg = serverMessage((await r.json()).error) || msg; } catch { /* not JSON */ }
     const e = new Error(msg);
     e.status = r.status;
     throw e;
@@ -60,7 +61,7 @@ export async function start() {
     await enter(s);
   } catch (e) {
     app.phase = 'load';
-    if (e.status !== 401) app.error = 'Cannot reach the server. Check the connection and reload.';
+    if (e.status !== 401) app.error = t('cannot_reach');
   }
 }
 
@@ -114,7 +115,7 @@ export async function sync() {
     if (changed) app.version++;
   } catch (e) {
     app.online = false;
-    if (e.status === 401) { stop(); app.error = 'This library’s data has expired on the server. Load a fresh file.'; }
+    if (e.status === 401) { stop(); app.error = t('data_expired'); }
   }
   app.pending = read(key, []).length;
 }
@@ -152,7 +153,7 @@ function stop() {
 export async function forget() {
   await sync();
   if (app.pending) {
-    app.error = `${app.pending} scan(s) have not reached the server yet. Download your file before forgetting this library.`;
+    app.error = t('forget_pending', { count: app.pending });
     return;
   }
   await api('forget', { method: 'POST' }).catch(() => {});
