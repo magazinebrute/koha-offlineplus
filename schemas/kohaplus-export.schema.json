@@ -72,6 +72,11 @@
       "type": "string",
       "minLength": 1
     },
+    "currency": {
+      "description": "ISO 4217 code of Koha's active currency, e.g. GBP. Optional: without it, apps show amounts with no currency sign.",
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
     "patrons": {
       "type": "array",
       "items": {

@@ -149,6 +149,7 @@ sub build {
     @payment_types = ( { code => 'CASH', description => 'Cash' } ) unless @payment_types;
 
     my $access_key = new_access_key();
+    my $currency   = _currency();
     my %doc = (
         format       => 'kohaplus-export',
         version      => 1,
@@ -161,6 +162,7 @@ sub build {
         library_name => C4::Context->preference('LibraryName') // $library->branchname,
         branch       => { code => $branchcode, name => $library->branchname },
         timezone     => C4::Context->tz->name,
+        ( $currency ? ( currency => $currency ) : () ),
         payment_types => \@payment_types,
         patrons      => \@patrons,
         items        => \@items,
@@ -176,6 +178,16 @@ sub build {
         access_key => $access_key,
         expires_at => $doc{expires_at},
     };
+}
+
+# The ISO 4217 code of Koha's active currency (Administration › Currencies and exchange rates),
+# so offline apps show money as £, € or $. Undef when none is set or the code isn't ISO.
+sub _currency {
+    my $c = eval { require Koha::Acquisition::Currencies; Koha::Acquisition::Currencies->get_active } or return undef;
+    for my $code ( $c->isocode, $c->currency ) {
+        return uc $code if defined $code && $code =~ /^[A-Za-z]{3}$/;
+    }
+    return undef;
 }
 
 1;

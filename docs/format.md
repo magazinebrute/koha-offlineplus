@@ -80,6 +80,7 @@ the format for compatibility and for any future shared, server-backed mode.
 | `library_name` | string | Koha's `LibraryName` system preference, for display |
 | `branch` | object | `code` and `name`. The web app shows `name` in its header |
 | `timezone` | string | IANA name, e.g. `America/Chicago` |
+| `currency` | string, optional | ISO 4217 code of Koha's active currency (**Administration › Currencies and exchange rates**), e.g. `GBP`, `EUR`, `USD`. Apps format money with it in the user's language (£12.50, 12,50 €). Left out when Koha has no active currency with an ISO code; apps then show amounts without a sign. Added in plugin 0.3.0; older readers ignore it |
 | `patrons` | array | See below |
 | `items` | array | See below |
 | `payment_types` | array | Koha's payment types (`code` and `description`) for the payment screen |

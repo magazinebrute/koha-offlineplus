@@ -59,3 +59,11 @@ test('every file error has text', () => {
   const en = JSON.parse(readFileSync(new URL('../i18n/en.json', import.meta.url)));
   for (const c of ['gunzip', 'not_json', 'is_transactions', 'not_export', 'newer', 'invalid', 'expired']) assert.ok(en[`file_${c}`], c);
 });
+
+test('keeps the currency when it is a valid ISO code', async () => {
+  assert.equal((await readExport(enc(fresh()))).session.currency, 'USD');
+  assert.equal((await readExport(enc(fresh({ currency: 'GBP' })))).session.currency, 'GBP');
+  const { currency: _c, ...old } = fresh();
+  assert.equal((await readExport(enc(old))).session.currency, null, 'older plugins send none');
+  assert.equal((await readExport(enc(fresh({ currency: 'pounds' })))).session.currency, null);
+});

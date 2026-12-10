@@ -1,6 +1,7 @@
 <script>
-  import { getLedger } from './store.svelte.js';
-  import { t } from './i18n.svelte.js';
+  import { app, getLedger } from './store.svelte.js';
+  import { t, formatMoney } from './i18n.svelte.js';
+  import { cents } from './circ.js';
 
   let { id, onpick, inputEl = $bindable() } = $props();
   let value = $state('');
@@ -34,7 +35,7 @@
       {#each matches as p (p.cardnumber)}
         <li><button type="button" onclick={() => pick(p.cardnumber)}>
           <strong>{p.display_name}</strong>
-          <span class="muted small">{t('card_category', { card: p.cardnumber, category: p.category })}{#if p.blocks?.length} · {t('blocked')}{/if}{#if Number(p.fines_total) > 0} · {t('owes', { amount: `$${p.fines_total}` })}{/if}</span>
+          <span class="muted small">{t('card_category', { card: p.cardnumber, category: p.category })}{#if p.blocks?.length} · {t('blocked')}{/if}{#if Number(p.fines_total) > 0} · {t('owes', { amount: formatMoney(cents(p.fines_total), app.session?.currency) })}{/if}</span>
         </button></li>
       {/each}
     </ul>

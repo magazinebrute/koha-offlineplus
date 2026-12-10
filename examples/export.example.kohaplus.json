@@ -17,6 +17,7 @@
     "name": "Centerville Public Library"
   },
   "timezone": "America/Chicago",
+  "currency": "USD",
   "patrons": [
     {
       "cardnumber": "21000000012345",

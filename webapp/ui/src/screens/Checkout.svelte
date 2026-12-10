@@ -1,8 +1,8 @@
 <script>
   import { app, getLedger, record } from '../lib/store.svelte.js';
   import PatronFind from '../lib/PatronFind.svelte';
-  import { addDays, localYMD, money, checkoutWarnings } from '../lib/circ.js';
-  import { t, prettyDate, dateTime } from '../lib/i18n.svelte.js';
+  import { addDays, localYMD, checkoutWarnings } from '../lib/circ.js';
+  import { t, prettyDate, dateTime, formatMoney } from '../lib/i18n.svelte.js';
 
   let itemInput = $state('');
   let card = $state('');          // current patron card
@@ -69,7 +69,7 @@
           </div>
           <dl class="stats">
             <div><dt>{t('stat_checked_out')}</dt><dd>{current}</dd></div>
-            <div><dt>{t('tab_fines')}</dt><dd>${money(balance)}</dd></div>
+            <div><dt>{t('tab_fines')}</dt><dd>{formatMoney(balance, app.session.currency)}</dd></div>
             <div><dt>{t('card_expires')}</dt><dd style="font-size:18px">{patron.expiry_date ? prettyDate(patron.expiry_date) : t('never')}</dd></div>
           </dl>
           {#if blocked}
