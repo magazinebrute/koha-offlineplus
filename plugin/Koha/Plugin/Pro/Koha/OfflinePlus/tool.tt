@@ -18,6 +18,14 @@
 .kp-hint{color:#4a5a70;margin:8px 0 0}
 .kp-ok{color:#1f7a45;font-weight:600}.kp-bad{color:#b42318;font-weight:600}
 .kp-report{margin-top:20px}
+.kp-notice{border-left:5px solid #1667c9;background:#f4f8fd}
+.kp-notice h2{margin-bottom:12px}
+.kp-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.kp-way{background:#fff;border:1px solid #d6dee8;border-radius:10px;padding:14px 16px}
+.kp-way h3{font-size:16px;margin:0 0 6px;color:#002f65}
+.kp-way p{margin:0 0 10px}
+.kp-tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;margin-bottom:8px}
+.kp-tag-web{background:#e3eefb;color:#1667c9}.kp-tag-win{background:#e4f4ea;color:#1f7a45}
 .kp table input[type=text]{width:100%}
 </style>
 </head>
@@ -39,6 +47,27 @@
     <h1>Koha <span class="kp-off">Offline</span><span class="kp-plus">Plus</span></h1>
     <span class="kp-version">v[% version | html %]</span>
   </div>
+
+  <section class="kp-card kp-notice" aria-labelledby="kp-down">
+    <h2 id="kp-down">Koha can't be reached? Keep the desk running.</h2>
+    <div class="kp-ways">
+      <div class="kp-way">
+        <span class="kp-tag kp-tag-web">Internet still works</span>
+        <h3>Use the web app</h3>
+        <p>If your Koha server is down but the internet is up, open
+          <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>
+          in any browser and drop in your KohaPlus file. Nothing to install.</p>
+        <a class="btn btn-default" href="[% app_url | html %]" target="_blank" rel="noopener">Open the web app</a>
+      </div>
+      <div class="kp-way">
+        <span class="kp-tag kp-tag-win">No internet</span>
+        <h3>Use the Windows app</h3>
+        <p>If the internet is down too, the Koha OfflinePlus app for Windows works with no connection at all.
+          Install it on your circulation PCs <strong>before</strong> you need it.</p>
+        <a class="btn btn-default" href="[% windows_app_url | html %]" target="_blank" rel="noopener">Download the Windows app</a>
+      </div>
+    </div>
+  </section>
 
   [% IF error %]<div class="alert alert-warning">[% error | html %]</div>[% END %]
 
@@ -63,8 +92,8 @@
       <section class="kp-card">
         <h2><span class="kp-num">2</span> Export for offline use</h2>
         <p>Downloads a compressed KohaPlus file with this library's patrons, items, and fines and fees.
-          To use it, open <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>
-          and drop the file onto the page.</p>
+          To use it, drop the file onto <a href="[% app_url | html %]" target="_blank" rel="noopener"><strong>[% app_url | html %]</strong></a>,
+          or into the <a href="[% windows_app_url | html %]" target="_blank" rel="noopener">Windows app</a> when there's no internet.</p>
         <button type="submit" name="op" value="cud-export" class="btn btn-primary kp-btn" formnovalidate data-needs-branch>Export KohaPlus file</button>
       </section>
 
