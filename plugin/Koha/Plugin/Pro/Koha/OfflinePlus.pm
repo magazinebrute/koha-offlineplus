@@ -77,7 +77,7 @@ sub tool {
     my $branchcode = $cgi->param('branchcode') // '';
 
     if ( $op eq 'cud-export' && $branchcode ) {
-        my $export = eval { Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $branchcode ) };
+        my $export = eval { Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $branchcode, expiry_days => $self->retrieve_data('expiry_days') ) };
         return $self->_tool_page( error => $self->_i18n->t( 'error_export_failed', error => _short_error($@) ), branchcode => $branchcode ) unless $export;
         $self->_log( $branchcode, 'download', undef, $export );
         print $cgi->header(
@@ -151,12 +151,14 @@ sub configure {
             push @schedules, { branchcode => $code, emails => \@list, weekday => 0 + $day, lang => $lang };
         }
         my $loan = $cgi->param('koc_loan_days') // 14;
+        my $expiry = Koha::Plugin::Pro::Koha::OfflinePlus::Export::expiry_days( $cgi->param('expiry_days') );
         my $smtp = $cgi->param('smtp_server_id') // '';
         $smtp = '' unless $smtp =~ /^\d+$/;
         $self->store_data( {
             smtp_server_id => $smtp,
             schedules     => encode_json( \@schedules ),
             koc_loan_days => ( $loan =~ /^\d+$/ && $loan > 0 ? $loan : 14 ),
+            expiry_days   => $expiry,
         } );
         if ( ( $cgi->param('send_now') // '' ) =~ /^(\w+)$/ ) {
             my $code = $1;
@@ -188,6 +190,8 @@ sub _configure_page {
         languages     => Koha::Plugin::Pro::Koha::OfflinePlus::I18N::languages(),
         default_lang  => _koha_default_lang(),
         koc_loan_days => $self->retrieve_data('koc_loan_days') || 14,
+        expiry_days   => Koha::Plugin::Pro::Koha::OfflinePlus::Export::expiry_days( $self->retrieve_data('expiry_days') ),
+        max_expiry_days => $Koha::Plugin::Pro::Koha::OfflinePlus::Export::MAX_EXPIRY_DAYS,
         log           => $log,
         smtp_servers  => [ Koha::SMTP::Servers->search( {}, { order_by => 'name' } )->as_list ],
         smtp_server_id => $self->retrieve_data('smtp_server_id') // '',
@@ -218,7 +222,7 @@ sub cronjob_nightly {
 
 sub _email_export {
     my ( $self, $s ) = @_;
-    my $export  = Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $s->{branchcode} );
+    my $export  = Koha::Plugin::Pro::Koha::OfflinePlus::Export::build( plugin => $self, branchcode => $s->{branchcode}, expiry_days => $self->retrieve_data('expiry_days') );
     my $branch  = $export->{doc}{branch}{name};
     my $expires = substr( $export->{expires_at}, 0, 10 );
     my $T       = Koha::Plugin::Pro::Koha::OfflinePlus::I18N->new( $s->{lang} || _koha_default_lang() );

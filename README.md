@@ -11,8 +11,9 @@ offline circulation tool with two parts:
 - **Koha plugin.** Pick a branch, then **Export** a KohaPlus file for offline use, or **Import**
   the transactions recorded while offline.
 - **Web app.** Load the export file in any browser, scan patrons and items while the network is
-  down, then download a transactions file for the plugin. Built with Rust, Svelte and PostgreSQL,
-  shipped as a Podman container and set up through Virtualmin. Uploaded data is wiped after 7 days.
+  down, then download a transactions file for the plugin. Patron and circulation data stay in that
+  browser only and never reach the server, which just serves the app (Rust, Svelte, one small Podman
+  container set up through Virtualmin, no database). The browser deletes the data when the file expires.
 
 ## Status
 

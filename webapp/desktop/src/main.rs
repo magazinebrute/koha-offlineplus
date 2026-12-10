@@ -1,16 +1,16 @@
-//! Koha OfflinePlus for Windows. Starts the OfflinePlus server inside this app, on this PC only,
-//! with a local SQLite file for storage, and shows the web app in the app's own window.
+//! Koha OfflinePlus for Windows. Serves the OfflinePlus app's files inside this app, on this PC
+//! only, and shows it in the app's own window. The library's data is kept by the window itself
+//! (its browser storage, in this user's app data folder), exactly as on the web.
 //! Staff install it, double-click it, and load their KohaPlus file. Nothing else to set up.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use offlineplus::{AppState, Config};
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use std::{net::TcpListener, path::PathBuf, time::Duration};
+use offlineplus::Config;
+use std::{net::TcpListener, path::PathBuf};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
-/// A fixed port keeps the page's address the same between runs, so scans the window saved
-/// in its own storage are still there next time. Another free port is used if it is taken.
+/// A fixed port keeps the page's address the same between runs, so the data the window saved
+/// in its own storage is still there next time. Another free port is used if it is taken.
 const PREFERRED_PORT: u16 = 47_615;
 
 fn main() {
@@ -33,10 +33,9 @@ fn main() {
                 .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))?;
             listener.set_nonblocking(true)?;
             let port = listener.local_addr()?.port();
-            tracing::info!("data in {}, ui from {}, port {port}", data_dir.display(), ui_dir.display());
+            tracing::info!("logs in {}, ui from {}, port {port}", data_dir.display(), ui_dir.display());
 
-            let db = tauri::async_runtime::block_on(open_db(data_dir.join("offlineplus.db")))?;
-            tauri::async_runtime::spawn(serve(db, listener, ui_dir));
+            tauri::async_runtime::spawn(serve(listener, ui_dir));
 
             let url = format!("http://127.0.0.1:{port}/").parse()?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
@@ -53,34 +52,15 @@ fn main() {
         .expect("Koha OfflinePlus could not start");
 }
 
-async fn open_db(path: PathBuf) -> Result<offlineplus::Pool, Box<dyn std::error::Error>> {
-    let opts = SqliteConnectOptions::new()
-        .filename(path)
-        .create_if_missing(true)
-        .foreign_keys(true)
-        .journal_mode(SqliteJournalMode::Wal)
-        .busy_timeout(Duration::from_secs(10));
-    let db = SqlitePoolOptions::new().max_connections(4).connect_with(opts).await?;
-    offlineplus::migrate(&db).await?;
-    Ok(db)
-}
-
-async fn serve(db: offlineplus::Pool, listener: TcpListener, ui_dir: PathBuf) {
-    tokio::spawn(offlineplus::cleanup_loop(db.clone()));
-    let cfg = Config {
-        base_path: "/".into(),
-        retention_days: 7,
-        // Plain http on this PC only.
-        cookie_secure: false,
-    };
-    let app = offlineplus::app(AppState { db, cfg }, &ui_dir.to_string_lossy());
+async fn serve(listener: TcpListener, ui_dir: PathBuf) {
+    let app = offlineplus::app(Config { base_path: "/".into() }, &ui_dir.to_string_lossy());
     let listener = tokio::net::TcpListener::from_std(listener).expect("listener");
     if let Err(e) = axum::serve(listener, app).await {
         tracing::error!("server stopped: {e}");
     }
 }
 
-/// Writes a log next to the database, for support.
+/// Writes a log in the app's data folder, for support.
 fn init_logging(data_dir: &std::path::Path) {
     let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(data_dir.join("offlineplus.log")) else {
         return;

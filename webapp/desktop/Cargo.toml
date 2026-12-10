@@ -9,10 +9,9 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-offlineplus = { path = "../server", default-features = false, features = ["sqlite"] }
+offlineplus = { path = "../server" }
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite"] }
 tokio = { version = "1", features = ["net"] }
 axum = "0.8"
 tracing = "0.1"

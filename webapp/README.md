@@ -3,24 +3,39 @@
 The app at https://offlineplus.koha.pro. Staff drop in a KohaPlus export (from the Koha plugin or
 the weekly email), circulate while Koha is down, and download a transactions file for the plugin.
 
-- `server/` Rust (axum + sqlx) API and static file server, PostgreSQL storage.
-- `ui/` Svelte 5 single-page app.
-- `Containerfile` builds one ~21 MB image with both.
-- `virtualmin/offlineplus.json` the Virtualmin recipe: Postgres + this image.
-- `desktop/` the one-click Windows app: the same server and UI with a local SQLite file, in its own
-  window. See [desktop/README.md](desktop/README.md).
+- `ui/` Svelte 5 single-page app. It does all the work, in the browser.
+- `server/` a small Rust (axum) server for the built UI. It has no database and no data API.
+- `Containerfile` builds one small image with both.
+- `virtualmin/offlineplus.json` the Virtualmin recipe: just this image.
+- `desktop/` the one-click Windows app: the same UI and server in its own window. See
+  [desktop/README.md](desktop/README.md).
 
 ## How data is handled
 
-- No logins. Loading a file sets an HttpOnly cookie holding the branch serial and the export's
-  access key. The server stores only a SHA-256 hash of the key, and every request needs both.
-- Each export is deleted, with all its transactions, when it expires: 7 days after export at most
-  (`RETENTION_DAYS`). A cleanup runs every 15 minutes.
-- Several workstations can load the same file. Each one's scans are saved in the browser first and
-  sent to the server every few seconds, so desks see each other's checkouts and a dropped connection
-  loses nothing.
-- "Download this workstation's file" is built in the browser from its own record, so it works even
-  if the server can't be reached. "Download all workstations" comes from the server.
+Patron, item and circulation data never leave the computer that loaded the file.
+
+- **Loading.** The export file is unpacked and checked in the browser (`ui/src/lib/exportfile.js`),
+  then kept in the browser's IndexedDB (`ui/src/lib/db.js`), compressed, without its access key.
+  The app asks the browser to keep this storage persistent, so it isn't cleared when the disk runs low.
+- **Scanning.** Every checkout, check-in, renewal and payment is written to IndexedDB as it happens,
+  so closing the browser or losing power loses nothing.
+- **Sending back to Koha.** "Download this workstation's file" builds the transactions file in the
+  browser. Each computer at the desk keeps its own record and downloads its own file; the Koha plugin
+  merges the files from every workstation, sorts them by time and flags conflicts.
+- **Deleting.** When the export expires (the plugin's "days each exported file stays valid" setting,
+  7 by default, 30 at most; the app never keeps a file more than 31 days), the patron and item lists
+  are deleted from the browser. Scans not yet downloaded are kept, and the start screen offers
+  "Download and remove" for them. "Forget this library" deletes everything once the work is downloaded.
+- **Proof.** Every page is served with a Content-Security-Policy of `connect-src 'none'` and
+  `form-action 'none'`, so the browser itself blocks the app from sending data anywhere. Fonts are
+  bundled, so opening the page contacts no third party. Check it in the browser's developer tools.
+- **No internet.** On the hosted site a service worker (`ui/public/sw.js`) keeps a copy of the app's
+  own files, so the page opens without a connection once it has been visited. Library data is never
+  put in that cache.
+- **Limits.** Browser storage belongs to one browser profile on one computer. Clearing site data,
+  a private window, or a different browser or profile starts empty, and anything not yet downloaded
+  in the old one is lost. Data at rest is protected by the computer's own disk encryption
+  (e.g. BitLocker), like any other file in the user's profile.
 
 ## Settings (environment variables)
 
@@ -28,9 +43,6 @@ the weekly email), circulate while Koha is down, and download a transactions fil
 |---|---|---|
 | `PORT` | `8080` | Listen port |
 | `BASE_PATH` | `/` | Path the app is served under, e.g. `/offlineplus` |
-| `DATABASE_URL` or `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | | PostgreSQL connection |
-| `RETENTION_DAYS` | `7` | Longest time an export is kept |
-| `COOKIE_SECURE` | `true` | Set `false` only for local testing over plain HTTP |
 | `STATIC_DIR` | `/app/ui` | Built UI files |
 
 `offlineplus healthcheck` exits 0 when the server answers; the recipe uses it as the ready check.
@@ -45,10 +57,9 @@ podman push docker.io/texasman35/koha-offlineplus:latest
 Local development:
 
 ```sh
-cd webapp/server && DATABASE_URL=postgres://localhost/offlineplus COOKIE_SECURE=false STATIC_DIR=../ui/dist cargo run
-cd webapp/ui && npm install && npm run dev      # proxies /api to :8080
-cargo test            # in server/ (PostgreSQL build)
-cargo test --no-default-features --features sqlite   # in server/ (desktop storage)
+cd webapp/ui && npm install && npm run dev      # the whole app; no server needed
+cd webapp/ui && npm run build && cd ../server && STATIC_DIR=../ui/dist cargo run   # as deployed
+cargo test            # in server/
 npm test              # in ui/
 ```
 
