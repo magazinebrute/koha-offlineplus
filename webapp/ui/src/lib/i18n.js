@@ -28,3 +28,13 @@ export function lookup(catalogues, code, key, vars) {
   const own = catalogues[code]?.[key];
   return fill(own || catalogues.en?.[key] || key, vars);
 }
+
+// Cents as money in the given locales: formatAmount(1250, 'GBP', ['en']) -> "£12.50",
+// formatAmount(1250, 'EUR', ['fr']) -> "12,50 €". No currency, or an unknown one: no sign.
+export function formatAmount(cents, currency, locales) {
+  const n = (Number(cents) || 0) / 100;
+  if (currency) {
+    try { return new Intl.NumberFormat(locales, { style: 'currency', currency }).format(n); } catch { /* unknown code */ }
+  }
+  return new Intl.NumberFormat(locales, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+}

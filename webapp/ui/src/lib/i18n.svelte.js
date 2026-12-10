@@ -1,7 +1,7 @@
 // The interface language: picked from the browser, changeable in the header, remembered on
 // this computer. Every screen gets its text through t('key', { vars }).
 
-import { pickLanguage, lookup } from './i18n.js';
+import { pickLanguage, lookup, formatAmount } from './i18n.js';
 
 const files = import.meta.glob('../i18n/*.json', { eager: true, import: 'default' });
 export const catalogues = Object.fromEntries(
@@ -44,13 +44,22 @@ export function t(key, vars) {
 // Dates and times in the chosen language. Reading i18n.lang keeps them reactive.
 // If the browser has no date names for it (some trimmed browser builds lack Welsh, Gaelic or
 // Irish), English is used rather than the computer's own language.
-const locales = () => [i18n.lang, 'en'];
+// The browser's own regional tag goes first when it is the same language, so English in the UK
+// gets "Fri 20 Nov" and "£", and French in Canada gets Canadian formats.
+const regional = typeof navigator === 'undefined' ? [] : navigator.languages || [navigator.language];
+const locales = () => [...regional.filter((tag) => String(tag).toLowerCase().split('-')[0] === i18n.lang), i18n.lang, 'en'];
 export function prettyDate(ymd) {
   if (!ymd) return '';
   const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locales(), {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
   });
+}
+
+// Money for people, from cents: "£12.50" in English, "12,50 €" in French. The currency comes
+// from the export file (Koha's active currency); without one, the amount has no sign.
+export function formatMoney(cents, currency) {
+  return formatAmount(cents, currency, locales());
 }
 
 export function shortTime(date = new Date()) {

@@ -1,6 +1,6 @@
 <script>
   import { app, getLedger, record } from '../lib/store.svelte.js';
-  import { t, shortTime } from '../lib/i18n.svelte.js';
+  import { t, shortTime, formatMoney } from '../lib/i18n.svelte.js';
 
   let input = $state('');
   let returned = $state([]);
@@ -72,7 +72,7 @@
     <dl class="stats">
       <div><dt>{t('stat_checked_out')}</dt><dd>{mine.checkout}</dd></div>
       <div><dt>{t('stat_checked_in')}</dt><dd>{mine.return}</dd></div>
-      <div><dt>{t('stat_payments')}</dt><dd>${(mine.cents / 100).toFixed(2)}</dd></div>
+      <div><dt>{t('stat_payments')}</dt><dd>{formatMoney(mine.cents, app.session.currency)}</dd></div>
       <div><dt>{t('stat_overrides')}</dt><dd style="color:var(--amber)">{mine.overrides}</dd></div>
     </dl>
     <p class="muted small" style="margin:0">{t('saved_locally')}</p>

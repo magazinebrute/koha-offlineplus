@@ -2,7 +2,7 @@
   import PatronFind from '../lib/PatronFind.svelte';
   import { app, getLedger, record } from '../lib/store.svelte.js';
   import { money, cents } from '../lib/circ.js';
-  import { t, prettyDate } from '../lib/i18n.svelte.js';
+  import { t, prettyDate, formatMoney } from '../lib/i18n.svelte.js';
 
   let card = $state('');
   let picked = $state({});      // charge id -> true
@@ -17,8 +17,11 @@
   let types = $derived(getLedger().paymentTypes);
   let selected = $derived(charges.filter((c) => picked[c.id]).reduce((s, c) => s + c.left, 0));
   let owed = $derived(charges.reduce((s, c) => s + c.left, 0));
-  let amountCents = $derived(cents(amount));
-  let valid = $derived(/^\d+(\.\d{1,2})?$/.test(amount.trim()) && amountCents > 0 && !!type);
+  // Staff may type a decimal comma (12,50), as most of Europe writes money.
+  let typed = $derived(amount.trim().replace(',', '.'));
+  let amountCents = $derived(cents(typed));
+  let valid = $derived(/^\d+(\.\d{1,2})?$/.test(typed) && amountCents > 0 && !!type);
+  const fmt = (c) => formatMoney(c, app.session.currency);
 
   function find(c) {
     card = c;
@@ -49,7 +52,7 @@
       charge_ids: ids.length ? ids : undefined, note: note.trim() || undefined,
       warnings: warnings.length ? warnings : undefined, override: warnings.length ? true : undefined,
     });
-    done = t('payment_recorded', { amount: `$${money(amountCents)}`, type: types.find((p) => p.code === type)?.description || type });
+    done = t('payment_recorded', { amount: fmt(amountCents), type: types.find((p) => p.code === type)?.description || type });
     note = '';
     confirmOver = false;
     const left = getLedger().charges(card);
@@ -74,13 +77,13 @@
           <label class="charge">
             <input type="checkbox" checked={!!picked[c.id]} onchange={() => toggle(c.id)} />
             <span style="flex:1"><strong>{c.description}</strong><span class="muted small" style="display:block">{t('charged_on', { date: prettyDate(c.date) })}{c.barcode ? ` · ${c.barcode}` : ''}</span></span>
-            <span style="font-weight:600; white-space:nowrap">${money(c.left)}</span>
+            <span style="font-weight:600; white-space:nowrap">{fmt(c.left)}</span>
           </label>
         {:else}
           <p class="muted">{patron ? t('nothing_owed') : t('nothing_owed_in_file')}</p>
         {/each}
         {#if charges.length}
-          <div class="total"><span>{t('selected')}</span><span>${money(selected)}</span></div>
+          <div class="total"><span>{t('selected')}</span><span>{fmt(selected)}</span></div>
         {/if}
       </fieldset>
     {/if}
@@ -99,7 +102,7 @@
     <div><label class="big" for="note">{t('note_optional')}</label>
       <input id="note" class="field" maxlength="255" placeholder={t('note_placeholder')} bind:value={note} disabled={!card} /></div>
     {#if confirmOver}<div class="note warn" role="alert">{t('warning_payment_over_balance')} {t('press_again')}</div>{/if}
-    <button class="btn go" disabled={!card || !valid} onclick={pay}>{t('record_amount', { amount: `$${valid ? money(amountCents) : '0.00'}` })}</button>
+    <button class="btn go" disabled={!card || !valid} onclick={pay}>{t('record_amount', { amount: fmt(valid ? amountCents : 0) })}</button>
     {#if done}<div class="note info" role="status">{done}</div>{/if}
     <p class="muted small" style="margin:0">{t('payments_note')}</p>
   </aside>
