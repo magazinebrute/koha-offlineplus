@@ -49,8 +49,6 @@ the keys that differ.
 
 - The plugin's name and one-line description in Koha's plugin list (Koha reads them from the
   plugin's metadata, which has one language).
-- Messages from the web server that staff are unlikely to see (malformed transaction details). The
-  common ones, such as an expired or wrong file, are translated in the app.
 - Money is shown with a `$` sign whatever the language. Libraries in the UK, Ireland and the
   euro area will want their own currency; that needs the currency in the export file first.
 - Plural forms use neutral wording such as "transaction(s)". Welsh, Gaelic and Irish have several

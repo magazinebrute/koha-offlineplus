@@ -60,23 +60,3 @@ export function shortTime(date = new Date()) {
 export function dateTime(date = new Date()) {
   return date.toLocaleString(locales());
 }
-
-// The server answers in English. Messages staff can meet are translated here by their exact
-// English text; anything else is shown as the server sent it.
-const SERVER = {
-  'Load a KohaPlus file to start.': 'srv_load_first',
-  'Something went wrong on the server. Please try again.': 'srv_internal',
-  'This file has expired. Export a fresh one from Koha.': 'srv_expired',
-  'This file does not match the copy already loaded. Export a fresh one from Koha.': 'srv_mismatch',
-  'The file looks compressed but could not be unpacked.': 'srv_gunzip',
-  'This is not a KohaPlus file (it is not valid JSON).': 'srv_not_json',
-  'This is a transactions file. Import it in Koha with the OfflinePlus plugin.': 'srv_is_transactions',
-  'This is not a KohaPlus export file.': 'srv_not_export',
-  'This file was made by a newer plugin. Please update OfflinePlus.': 'srv_newer',
-  'Give this workstation a name first.': 'srv_name_workstation',
-};
-
-export function serverMessage(msg) {
-  const key = SERVER[msg];
-  return key ? t(key) : msg;
-}

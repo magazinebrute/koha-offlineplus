@@ -1,7 +1,6 @@
-//! The hosted Koha OfflinePlus server (PostgreSQL). See lib.rs.
+//! The hosted Koha OfflinePlus server: serves the app's files only. See lib.rs.
 
-use offlineplus::{AppState, Config};
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use offlineplus::Config;
 use std::{net::SocketAddr, time::Duration};
 
 fn env_or(k: &str, d: &str) -> String {
@@ -24,39 +23,13 @@ async fn main() {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,tower_http=info".into()))
         .init();
 
-    let cfg = Config {
-        base_path: base_path(),
-        retention_days: env_or("RETENTION_DAYS", "7").parse().expect("RETENTION_DAYS must be a number"),
-        cookie_secure: env_or("COOKIE_SECURE", "true") != "false",
-    };
-
-    let opts = match std::env::var("DATABASE_URL") {
-        Ok(url) if !url.is_empty() => url.parse::<PgConnectOptions>().expect("DATABASE_URL is not valid"),
-        _ => PgConnectOptions::new(), // reads PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE
-    };
-    let db = connect_with_retry(opts).await;
-    offlineplus::migrate(&db).await.expect("database migration failed");
-    tokio::spawn(offlineplus::cleanup_loop(db.clone()));
-
+    let cfg = Config { base_path: base_path() };
     let base = cfg.base_path.clone();
-    let app = offlineplus::app(AppState { db, cfg }, &env_or("STATIC_DIR", "/app/ui"));
+    let app = offlineplus::app(cfg, &env_or("STATIC_DIR", "/app/ui"));
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("listening on {addr}, base path {base}");
     let listener = tokio::net::TcpListener::bind(addr).await.expect("cannot bind port");
     axum::serve(listener, app).with_graceful_shutdown(shutdown()).await.expect("server error");
-}
-
-async fn connect_with_retry(opts: PgConnectOptions) -> sqlx::PgPool {
-    for attempt in 1..=30 {
-        match PgPoolOptions::new().max_connections(10).connect_with(opts.clone()).await {
-            Ok(p) => return p,
-            Err(e) => {
-                tracing::warn!("database not ready (attempt {attempt}): {e}");
-                tokio::time::sleep(Duration::from_secs(2)).await;
-            }
-        }
-    }
-    panic!("could not connect to the database");
 }
 
 async fn shutdown() {

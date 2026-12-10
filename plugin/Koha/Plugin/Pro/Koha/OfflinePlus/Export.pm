@@ -13,7 +13,15 @@ use Koha::Plugin::Pro::Koha::OfflinePlus::Format qw(
     uuid_v4 new_access_key rfc3339 money item_status to_json_bytes gzip_bytes
 );
 
-our $EXPIRY_DAYS = 7;
+# How long an export stays valid, in days: the library's setting, within these bounds.
+our $EXPIRY_DAYS     = 7;
+our $MAX_EXPIRY_DAYS = 30;
+
+sub expiry_days {
+    my ($days) = @_;
+    return $EXPIRY_DAYS unless defined $days && $days =~ /^\d+$/ && $days > 0;
+    return $days > $MAX_EXPIRY_DAYS ? $MAX_EXPIRY_DAYS : 0 + $days;
+}
 
 # Returns { doc => \%doc, bytes => gzip, filename => ..., access_key => ... }.
 sub build {
@@ -26,7 +34,7 @@ sub build {
     my $dbh     = C4::Context->dbh;
 
     my $now     = dt_from_string();
-    my $expires = $now->clone->add( days => $EXPIRY_DAYS );
+    my $expires = $now->clone->add( days => expiry_days( $args{expiry_days} ) );
     my $ts      = sub { my $dt = shift; rfc3339( $dt->ymd, $dt->hms, $dt->offset ) };
 
     my $fine_limit = C4::Context->preference('noissuescharge');

@@ -1,41 +1,26 @@
-//! Koha OfflinePlus web server: stores loaded KohaPlus exports for up to 7 days,
-//! collects transactions from every workstation, and hands back transactions files.
+//! Koha OfflinePlus web server. It only serves the app's files: library data never reaches it.
+//! The app keeps everything in the browser (IndexedDB) and builds the transactions file there.
 //!
-//! Storage is PostgreSQL for the hosted app (feature `postgres`, the default) or a single
-//! SQLite file for the Windows desktop app (feature `sqlite`). The SQL is the same for both.
+//! Every page carries a Content-Security-Policy that forbids the app from sending data
+//! anywhere (`connect-src 'none'`), so anyone can check in the browser that nothing leaves the PC.
 
-pub mod api;
-pub mod format;
-
-use axum::Router;
-use std::time::Duration;
+use axum::{
+    extract::Request,
+    http::{header, HeaderValue},
+    middleware::{self, Next},
+    response::Response,
+    routing::get,
+    Router,
+};
+use sha2::{Digest, Sha256};
 use tower_http::{
     services::{ServeDir, ServeFile},
     trace::TraceLayer,
 };
 
-#[cfg(all(feature = "postgres", feature = "sqlite"))]
-compile_error!("choose one storage feature: `postgres` or `sqlite`");
-#[cfg(not(any(feature = "postgres", feature = "sqlite")))]
-compile_error!("choose a storage feature: `postgres` or `sqlite`");
-
-#[cfg(feature = "postgres")]
-pub type Db = sqlx::Postgres;
-#[cfg(feature = "sqlite")]
-pub type Db = sqlx::Sqlite;
-pub type Pool = sqlx::Pool<Db>;
-
 #[derive(Clone)]
 pub struct Config {
     pub base_path: String,
-    pub retention_days: i64,
-    pub cookie_secure: bool,
-}
-
-#[derive(Clone)]
-pub struct AppState {
-    pub db: Pool,
-    pub cfg: Config,
 }
 
 /// Normalises a base path to "/" or "/prefix/".
@@ -44,19 +29,70 @@ pub fn normalize_base_path(b: &str) -> String {
     if b == "/" { b } else { format!("{b}/") }
 }
 
-/// Runs the schema migrations for the chosen storage.
-pub async fn migrate(db: &Pool) -> Result<(), sqlx::migrate::MigrateError> {
-    #[cfg(feature = "postgres")]
-    return sqlx::migrate!("./migrations").run(db).await;
-    #[cfg(feature = "sqlite")]
-    return sqlx::migrate!("./migrations-sqlite").run(db).await;
+fn base64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
 }
 
-/// The whole app: the JSON API under /api and the built UI from `static_dir`.
-pub fn app(state: AppState, static_dir: &str) -> Router {
-    let cfg = state.cfg.clone();
+/// CSP hashes for the inline scripts in index.html (the trailing-slash fix-up).
+pub fn inline_script_hashes(html: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = html;
+    while let Some(i) = rest.find("<script>") {
+        let body = &rest[i + 8..];
+        let Some(j) = body.find("</script>") else { break };
+        out.push(format!("'sha256-{}'", base64(&Sha256::digest(body[..j].as_bytes()))));
+        rest = &body[j..];
+    }
+    out
+}
+
+/// The policy for the app's pages. `connect-src 'none'`: the page cannot send data anywhere.
+pub fn page_csp(script_hashes: &[String]) -> String {
+    format!(
+        "default-src 'self'; script-src 'self' {}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+         connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        script_hashes.join(" ")
+    )
+}
+
+/// The offline cache (sw.js) may fetch the app's own files, and nothing else.
+const WORKER_CSP: &str = "default-src 'none'; connect-src 'self'";
+
+/// The whole site: the built UI from `static_dir`, and `health` for the container's ready check.
+pub fn app(cfg: Config, static_dir: &str) -> Router {
+    let index = std::fs::read_to_string(format!("{static_dir}/index.html")).unwrap_or_default();
+    let csp = HeaderValue::from_str(&page_csp(&inline_script_hashes(&index))).expect("valid CSP");
+    let headers = middleware::from_fn(move |req: Request, next: Next| {
+        let csp = csp.clone();
+        async move {
+            let path = req.uri().path().to_string();
+            let mut res: Response = next.run(req).await;
+            let h = res.headers_mut();
+            let worker = path.ends_with("/sw.js");
+            h.insert(header::CONTENT_SECURITY_POLICY, if worker { HeaderValue::from_static(WORKER_CSP) } else { csp });
+            h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+            h.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
+            // Built assets have hashed names and never change; everything else is checked each time.
+            let cache = if path.contains("/assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+            h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+            res
+        }
+    });
+
     let ui = ServeDir::new(static_dir).fallback(ServeFile::new(format!("{static_dir}/index.html")));
-    let app = Router::new().nest("/api", api::router()).fallback_service(ui).with_state(state);
+    let app = Router::new().route("/api/health", get(|| async { "ok" })).fallback_service(ui);
     let app = if cfg.base_path == "/" {
         app
     } else {
@@ -65,21 +101,29 @@ pub fn app(state: AppState, static_dir: &str) -> Router {
         let to_base = axum::response::Redirect::permanent(&cfg.base_path);
         Router::new()
             .route_service(&cfg.base_path, ServeFile::new(format!("{static_dir}/index.html")))
-            .route("/", axum::routing::get(move || async move { to_base }))
+            .route("/", get(move || async move { to_base }))
             .nest(&prefix, app)
     };
-    app.layer(TraceLayer::new_for_http())
+    app.layer(headers).layer(TraceLayer::new_for_http())
 }
 
-/// Deletes expired exports and, through ON DELETE CASCADE, their transactions.
-pub async fn cleanup_loop(db: Pool) {
-    let mut tick = tokio::time::interval(Duration::from_secs(15 * 60));
-    loop {
-        tick.tick().await;
-        match sqlx::query("DELETE FROM datasets WHERE expires_at < $1").bind(chrono::Utc::now()).execute(&db).await {
-            Ok(r) if r.rows_affected() > 0 => tracing::info!("wiped {} expired export(s)", r.rows_affected()),
-            Ok(_) => {}
-            Err(e) => tracing::error!("cleanup failed: {e}"),
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_matches_known_values() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn hashes_inline_scripts_only() {
+        let h = inline_script_hashes("<script>a</script><script type=\"module\" src=\"x.js\"></script>");
+        // sha256("a") = ypeBEsobvcr6wjGzmiPcTaeG7/gUfE5yuYB3ha/uSLs=
+        assert_eq!(h, vec!["'sha256-ypeBEsobvcr6wjGzmiPcTaeG7/gUfE5yuYB3ha/uSLs='".to_string()]);
     }
 }

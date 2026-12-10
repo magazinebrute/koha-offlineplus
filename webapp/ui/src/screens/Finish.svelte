@@ -1,6 +1,6 @@
 <script>
-  import { app, getLedger, sync, saveWorkstation, saveSettings, forget } from '../lib/store.svelte.js';
-  import { transactionsFile, localYMD, addDays } from '../lib/circ.js';
+  import { app, getLedger, saveWorkstation, saveSettings, forget, download, fileName } from '../lib/store.svelte.js';
+  import { localYMD, addDays } from '../lib/circ.js';
   import { t, prettyDate } from '../lib/i18n.svelte.js';
 
   let wsName = $state(app.workstation.name);
@@ -17,19 +17,7 @@
     return c;
   });
   let total = $derived(counts.checkout + counts.return + counts.renew + counts.payment);
-  let slug = $derived(app.workstation.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workstation');
-  let filename = $derived(`${app.session.branch.code}-${slug}-${localYMD()}.kohaplus-tx.json`);
-
-  // Built in the browser from this computer's own record, so it works even if the server can't be reached.
-  function download() {
-    const doc = transactionsFile(app.session, app.workstation, getLedger().txs);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  let filename = $derived(fileName(app.session, app.workstation));
 
   function saveLoan() {
     const n = Math.max(1, Math.min(365, Math.round(Number(loan) || 14)));
@@ -54,10 +42,8 @@
     </ol>
     <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center">
       <button class="btn go" disabled={!total} onclick={download}>{t('download_mine')}</button>
-      <a class="btn quiet" href="api/export?workstation=all" onclick={() => sync()}>{t('download_all')}</a>
     </div>
-    <p class="muted small" style="margin:0">{t('import_by', { date: prettyDate(app.session.expires_at) })}
-      {#if app.pending} {t('pending_note', { count: app.pending })}{/if}</p>
+    <p class="muted small" style="margin:0">{t('import_by', { date: prettyDate(app.session.expires_at) })}</p>
   </section>
 
   <aside class="panel side">
@@ -70,7 +56,7 @@
       </div>
       <span class="muted small">{t('due_today', { date: prettyDate(addDays(localYMD(), Number(app.settings.loanDays) || 14)) })}</span></div>
     <div style="display:flex; flex-direction:column; gap:8px">
-      <p class="muted small" style="margin:0">{t('remembers', { branch: app.session.branch.name })}</p>
+      <p class="muted small" style="margin:0">{t('remembers', { branch: app.session.branch.name, date: prettyDate(app.session.expires_at) })}</p>
       <button class="btn quiet" onclick={forget}>{t('forget')}</button>
     </div>
   </aside>

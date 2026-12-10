@@ -99,6 +99,13 @@
     </section>
 
     <section class="kp-card">
+      <h2>[% T.expiry_heading | html %]</h2>
+      <p><label for="expiry_days">[% T.expiry_label | html %]</label><br>
+        <input type="number" id="expiry_days" name="expiry_days" value="[% expiry_days | html %]" min="1" max="[% max_expiry_days | html %]"></p>
+      <p class="kp-hint">[% i18n.t('expiry_hint', max => max_expiry_days) | html %]</p>
+    </section>
+
+    <section class="kp-card">
       <h2>[% T.koc_heading | html %]</h2>
       <p><label for="koc_loan_days">[% T.koc_label | html %]</label><br>
         <input type="number" id="koc_loan_days" name="koc_loan_days" value="[% koc_loan_days | html %]" min="1" max="365"></p>

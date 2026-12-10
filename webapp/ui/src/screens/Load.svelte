@@ -1,8 +1,8 @@
 <script>
-  import { app, loadFile } from '../lib/store.svelte.js';
+  import { app, loadFile, downloadLeftover } from '../lib/store.svelte.js';
   import Mark from '../lib/Mark.svelte';
   import LanguagePicker from '../lib/LanguagePicker.svelte';
-  import { t } from '../lib/i18n.svelte.js';
+  import { t, prettyDate } from '../lib/i18n.svelte.js';
 
   let over = $state(false);
   let input;
@@ -31,6 +31,19 @@
     {#if app.error}<div class="note bad" role="alert">{app.error}</div>{/if}
   </div>
 
+  {#if app.leftovers.length}
+    <section class="leftovers" aria-labelledby="leftover-h">
+      <h2 id="leftover-h">{t('leftover_heading')}</h2>
+      <p class="muted small">{t('leftover_body')}</p>
+      {#each app.leftovers as l (l.session.export_id)}
+        <div class="leftover">
+          <span>{t('leftover_row', { branch: l.session.branch.name, count: l.count, date: prettyDate(l.session.created_at) })}</span>
+          <button class="btn go" onclick={() => downloadLeftover(l.session.export_id)}>{t('leftover_download')}</button>
+        </div>
+      {/each}
+    </section>
+  {/if}
+
   <ol class="steps">
     <li><strong>1. {t('step1_title')}</strong>{t('step1_body')}</li>
     <li><strong>2. {t('step2_title')}</strong>{t('step2_body')}</li>
@@ -47,6 +60,9 @@
   .drop { width: 100%; max-width: 720px; background: #fff; border: 2px dashed var(--blue); border-radius: 18px; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
   .drop.over { background: #e7f0fc; }
   .big { font-size: 20px; font-weight: 600; }
+  .leftovers { width: 100%; max-width: 720px; background: #fff7e8; border: 1px solid #ffb547; border-radius: 14px; padding: 16px 20px; text-align: left; }
+  .leftovers h2 { margin: 0 0 4px; font-size: 18px; }
+  .leftover { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; }
   .steps { width: 100%; max-width: 720px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; text-align: left; font-size: 15px; color: var(--muted); }
   .steps strong { display: block; color: var(--ink); }
 </style>

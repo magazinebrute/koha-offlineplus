@@ -61,9 +61,9 @@ replays the transaction, so the patron's receipt and Koha agree.
 
 The serial is constant and appears in every file, so on its own it is an identifier, not a secret.
 Each export therefore also carries a fresh random `access_key` (32 random bytes, base64url, no
-padding). The web server stores only a hash of it and opens a branch's data only for a request
-that presents both the serial and a current key. The browser cookie keeps both, so staff never log in.
-A new export issues a new key; keys from older exports keep working until their data expires.
+padding). Since version 0.2 the web app keeps all library data in the staff browser and never sends
+it to a server, so it no longer uses the key: it drops it when the file is loaded. The field stays in
+the format for compatibility and for any future shared, server-backed mode.
 
 ## Export file
 
@@ -75,7 +75,7 @@ A new export issues a new key; keys from older exports keep working until their 
 | `access_key` | string | Per-export secret, see above |
 | `export_id` | UUID | New for every export |
 | `created_at` | timestamp | |
-| `expires_at` | timestamp | `created_at` + 7 days. The web server wipes the data at this time |
+| `expires_at` | timestamp | `created_at` + the library's "days each exported file stays valid" setting (7 by default, 30 at most). The web app refuses the file after this time and deletes its patron and item lists from the browser; scans not yet downloaded are kept until they are |
 | `generator` | object | `name` (`"Koha OfflinePlus plugin"`), `version`, `koha_version` |
 | `library_name` | string | Koha's `LibraryName` system preference, for display |
 | `branch` | object | `code` and `name`. The web app shows `name` in its header |

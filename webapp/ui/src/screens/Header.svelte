@@ -6,8 +6,7 @@
 
   const tabs = ['checkout', 'checkin', 'fines', 'finish'];
   let status = $derived(
-    !app.online ? { dot: '#ff8a7a', text: t('status_offline', { count: app.pending }) }
-    : app.pending ? { dot: '#ffb547', text: t('status_saving', { count: app.pending }) }
+    app.pending ? { dot: '#ffb547', text: t('status_unsent', { count: app.pending, date: prettyDate(app.session.expires_at) }) }
     : { dot: '#3fd27f', text: t('status_saved', { date: prettyDate(app.session.expires_at) }) }
   );
 </script>
