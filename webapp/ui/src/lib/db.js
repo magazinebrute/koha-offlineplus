@@ -45,7 +45,8 @@ async function tx(stores, mode, fn) {
   return out;
 }
 
-export const getExport = (id) => tx(['exports'], 'readonly', (t) => req(t.objectStore('exports').get(id)));
+// No id (nothing loaded yet) is not a valid IndexedDB key, so answer "no such file" without asking.
+export const getExport = async (id) => (id ? tx(['exports'], 'readonly', (t) => req(t.objectStore('exports').get(id))) : undefined);
 export const listExports = () => tx(['exports'], 'readonly', (t) => req(t.objectStore('exports').getAll()));
 export const putExport = (row) => tx(['exports'], 'readwrite', (t) => req(t.objectStore('exports').put(row)));
 
