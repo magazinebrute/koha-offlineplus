@@ -131,6 +131,10 @@ version by themselves the next time they open the app while online.
 The release's tag sets the version number: tagging `v0.3.2` builds every file as 0.3.2, so nothing
 needs bumping by hand first. To set it in the code too, run `scripts/set-version.sh 0.3.2`.
 
+If a desktop app is missing from a release (GitHub sometimes has no Mac free and gives up), open
+**Actions › desktop › Run workflow**, enter the release's tag (e.g. `v0.3.2`) and run it: it builds
+all the apps for that release again and attaches them.
+
 ## Checking the file format
 
 ```sh
