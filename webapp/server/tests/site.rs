@@ -16,6 +16,7 @@ fn site(base: &str) -> (axum::Router, std::path::PathBuf) {
     std::fs::write(dir.join("index.html"), INDEX).unwrap();
     std::fs::write(dir.join("sw.js"), "// worker").unwrap();
     std::fs::write(dir.join("assets/app.js"), "// app").unwrap();
+    std::fs::write(dir.join("manifest.webmanifest"), "{}").unwrap();
     let cfg = Config { base_path: offlineplus::normalize_base_path(base) };
     (offlineplus::app(cfg, dir.to_str().unwrap()), dir)
 }
@@ -50,6 +51,15 @@ async fn worker_assets_and_health() {
     assert!(h["cache-control"].to_str().unwrap().contains("immutable"));
     let (status, _, body) = get(&app, "/api/health").await;
     assert_eq!((status, body.as_str()), (200, "ok"));
+}
+
+#[tokio::test]
+async fn app_manifest_for_installing() {
+    // Chromebooks and Chrome only offer "Install" when the manifest comes with this type.
+    let (app, _dir) = site("/");
+    let (status, h, body) = get(&app, "/manifest.webmanifest").await;
+    assert_eq!((status, body.as_str()), (200, "{}"));
+    assert_eq!(h["content-type"], "application/manifest+json");
 }
 
 #[tokio::test]

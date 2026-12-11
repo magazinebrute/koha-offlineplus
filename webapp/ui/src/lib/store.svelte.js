@@ -69,6 +69,10 @@ async function housekeeping() {
   app.leftovers = left;
 }
 
+// Settles once start() has finished, so a file opened from the Files app waits for it.
+let markStarted;
+export const started = new Promise((r) => (markStarted = r));
+
 export async function start() {
   try {
     await db.open();
@@ -79,6 +83,8 @@ export async function start() {
   } catch {
     app.phase = 'load';
     app.error = t('storage_blocked');
+  } finally {
+    markStarted();
   }
 }
 

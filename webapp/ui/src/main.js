@@ -8,6 +8,7 @@ import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import './app.css';
 import App from './App.svelte';
+import { loadFile, started } from './lib/store.svelte.js';
 
 mount(App, { target: document.getElementById('app') });
 
@@ -15,4 +16,15 @@ mount(App, { target: document.getElementById('app') });
 // (The Windows app has its files on the PC already.)
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// Installed as an app (Chromebooks, Chrome, Edge), an export file can be opened straight from the
+// Files app with "Open with Koha OfflinePlus". The browser hands the file over here.
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(async ({ files }) => {
+    if (!files?.length) return;
+    const file = await files[0].getFile();
+    await started;
+    await loadFile(file);
+  });
 }
