@@ -7,8 +7,24 @@ the weekly email), circulate while Koha is down, and download a transactions fil
 - `server/` a small Rust (axum) server for the built UI. It has no database and no data API.
 - `Containerfile` builds one small image with both.
 - `virtualmin/offlineplus.json` the Virtualmin recipe: just this image.
-- `desktop/` the one-click Windows app: the same UI and server in its own window. See
+- `desktop/` the one-click Windows and Mac apps: the same UI and server in their own window. See
   [desktop/README.md](desktop/README.md).
+- Chromebooks need no separate build: the hosted site is an installable web app (see below).
+
+## Chromebooks (installable web app)
+
+`ui/public/manifest.webmanifest` and the icons in `ui/public/icons/` let Chrome install the hosted
+site as an app on ChromeOS (and in Chrome or Edge anywhere): its own window, launcher and shelf icon,
+and it opens with no internet thanks to the service worker below. Installed, it also registers for
+`.gz` and `.json` files, so an export file can be opened from the Files app with
+**Open with › Koha OfflinePlus** (`launchQueue` in `ui/src/main.js`). Chrome keeps an installed app's
+storage persistent. Staff steps are in the [main README](../README.md#2-open-the-app-on-each-desk-computer).
+
+To redraw the icons from the brand mark: `cd ui && node scripts/make-icons.cjs ../../brand/offlineplus-mark.svg public/icons`
+(needs Playwright).
+
+A Play Store (Android) or Linux build was not made: they would wrap the same page, need signing and
+store upkeep, and add nothing that the installed web app doesn't already do offline.
 
 ## How data is handled
 
@@ -29,9 +45,12 @@ Patron, item and circulation data never leave the computer that loaded the file.
 - **Proof.** Every page is served with a Content-Security-Policy of `connect-src 'none'` and
   `form-action 'none'`, so the browser itself blocks the app from sending data anywhere. Fonts are
   bundled, so opening the page contacts no third party. Check it in the browser's developer tools.
-- **No internet.** On the hosted site a service worker (`ui/public/sw.js`) keeps a copy of the app's
-  own files, so the page opens without a connection once it has been visited. Library data is never
-  put in that cache.
+- **No internet.** On the hosted site a service worker (`ui/public/sw.js`) copies every file of the
+  app into the browser's cache on the first visit (the build writes the file list into it; see
+  `vite.config.js`), so the page opens without a connection from then on. The page itself is fetched
+  from the network first, for at most 4 seconds, so a new version arrives when the site can be reached
+  and a network that is up but not working still gets the saved copy. Library data is never put in
+  that cache.
 - **Limits.** Browser storage belongs to one browser profile on one computer. Clearing site data,
   a private window, or a different browser or profile starts empty, and anything not yet downloaded
   in the old one is lost. Data at rest is protected by the computer's own disk encryption
