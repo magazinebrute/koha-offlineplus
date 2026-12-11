@@ -1,20 +1,20 @@
 name: desktop
-# Builds the one-click Windows installer (Koha OfflinePlus_x.y.z_x64-setup.exe).
-# Every run uploads it as a workflow artifact; branch pushes refresh the desktop-preview
-# pre-release, and version tags attach it to that version's GitHub release.
+# Builds the one-click desktop apps:
+#   Windows: Koha OfflinePlus_x.y.z_x64-setup.exe
+#   Mac:     Koha OfflinePlus_x.y.z_universal.dmg (Apple Silicon and Intel Macs)
+# Every run uploads them as workflow artifacts; branch pushes refresh the desktop-preview
+# pre-release, and version tags attach them to that version's GitHub release.
 on:
   push:
     branches: ['**']
     paths: ['webapp/**', '.github/workflows/desktop.yml']
     tags: ['v*']
   pull_request:
-    paths: ['webapp/**']
+    paths: ['webapp/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 jobs:
   windows:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -28,19 +28,62 @@ jobs:
         with:
           name: koha-offlineplus-windows-setup
           path: webapp/desktop/target/release/bundle/nsis/*.exe
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the web UI
+        run: cd webapp/ui && npm ci && npm run build
+      # One app for both Apple Silicon and Intel Macs. Settings for the Mac are in
+      # webapp/desktop/tauri.macos.conf.json.
+      - name: Build the disk image
+        run: cd webapp/desktop && npm ci && npx tauri build --target universal-apple-darwin
+      - name: Check the app
+        run: |
+          app="webapp/desktop/target/universal-apple-darwin/release/bundle/macos/Koha OfflinePlus.app"
+          lipo -archs "$app"/Contents/MacOS/*
+          codesign --verify --verbose "$app"
+          test -f "$app/Contents/Resources/ui/index.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koha-offlineplus-mac-dmg
+          path: webapp/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+  publish:
+    needs: [windows, mac]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apps
+          merge-multiple: true
+      - run: ls -l apps
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: webapp/desktop/target/release/bundle/nsis/*.exe
+          files: |
+            apps/*.exe
+            apps/*.dmg
       # Branch pushes refresh one rolling pre-release, so there is always a stable download link.
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
+      - if: startsWith(github.ref, 'refs/heads/')
         name: Update the desktop-preview pre-release
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete desktop-preview --yes --cleanup-tag || true
-          gh release create desktop-preview webapp/desktop/target/release/bundle/nsis/*.exe \
+          gh release create desktop-preview apps/*.exe apps/*.dmg \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Windows app preview (${GITHUB_REF_NAME})" \
-            --notes "Latest Windows installer built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Not code-signed yet: if Windows says it protected your PC, click More info, then Run anyway."
+            --title "Desktop apps preview (${GITHUB_REF_NAME})" \
+            --notes "Latest Windows and Mac apps built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Neither is code-signed yet.
+          Windows: if Windows says it protected your PC, click More info, then Run anyway.
+          Mac: open the .dmg and drag the app to Applications. The first time you open it, macOS will say it can't check it: click Done, then go to System Settings > Privacy & Security, scroll down and click Open Anyway."

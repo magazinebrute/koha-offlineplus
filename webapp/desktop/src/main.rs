@@ -1,4 +1,4 @@
-//! Koha OfflinePlus for Windows. Serves the OfflinePlus app's files inside this app, on this PC
+//! Koha OfflinePlus for Windows and Mac. Serves the OfflinePlus app's files inside this app, on this computer
 //! only, and shows it in the app's own window. The library's data is kept by the window itself
 //! (its browser storage, in this user's app data folder), exactly as on the web.
 //! Staff install it, double-click it, and load their KohaPlus file. Nothing else to set up.
@@ -8,6 +8,13 @@
 use offlineplus::Config;
 use std::{net::TcpListener, path::PathBuf};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+#[cfg(target_os = "macos")]
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+#[cfg(target_os = "macos")]
+use tauri::webview::DownloadEvent;
 
 /// A fixed port keeps the page's address the same between runs, so the data the window saved
 /// in its own storage is still there next time. Another free port is used if it is taken.
@@ -38,18 +45,46 @@ fn main() {
             tauri::async_runtime::spawn(serve(listener, ui_dir));
 
             let url = format!("http://127.0.0.1:{port}/").parse()?;
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("Koha OfflinePlus")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(800.0, 600.0)
                 .center()
                 // Let the page handle dropped export files itself.
-                .disable_drag_drop_handler()
-                .build()?;
+                .disable_drag_drop_handler();
+            // Windows handles downloads itself (its download bubble); a Mac window needs this.
+            #[cfg(target_os = "macos")]
+            let window = window.on_download(mac_downloads());
+            window.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("Koha OfflinePlus could not start");
+}
+
+/// Lets the page's downloads (the transactions file) happen on a Mac: without a handler the Mac
+/// window silently drops them. Files go to the Downloads folder, never overwriting one already
+/// there, and the finished file is shown in Finder so staff can see where it went.
+#[cfg(target_os = "macos")]
+fn mac_downloads() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+    let pending: Arc<Mutex<HashMap<String, PathBuf>>> = Default::default();
+    move |_webview, event| {
+        match event {
+            DownloadEvent::Requested { url, destination } => {
+                tracing::info!("download to {}", destination.display());
+                pending.lock().unwrap().insert(url.to_string(), destination.clone());
+            }
+            DownloadEvent::Finished { url, path, success } => {
+                let path = path.or_else(|| pending.lock().unwrap().remove(url.as_str()));
+                tracing::info!("download finished: {success}, {path:?}");
+                if let (true, Some(path)) = (success, path) {
+                    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
+                }
+            }
+            _ => {}
+        }
+        true
+    }
 }
 
 async fn serve(listener: TcpListener, ui_dir: PathBuf) {
