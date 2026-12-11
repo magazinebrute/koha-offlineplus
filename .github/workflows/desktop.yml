@@ -96,7 +96,9 @@ jobs:
 
   publish:
     needs: [windows, mac, linux]
-    if: github.event_name == 'push'
+    # Publish whatever was built, even if one platform failed (for example GitHub had no Mac
+    # free), so a release never ends up with no apps at all. Re-run the failed job to add it.
+    if: always() && github.event_name == 'push' && contains(needs.*.result, 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -122,7 +124,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete desktop-preview --yes --cleanup-tag || true
-          gh release create desktop-preview apps/*.exe apps/*.dmg apps/*.deb apps/*.AppImage \
+          gh release create desktop-preview apps/* \
             --target "$GITHUB_SHA" --prerelease \
             --title "Desktop apps preview (${GITHUB_REF_NAME})" \
             --notes "Latest Windows, Mac and Linux apps built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). None of them is code-signed yet.
