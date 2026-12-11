@@ -1,4 +1,4 @@
-//! Koha OfflinePlus for Windows and Mac. Serves the OfflinePlus app's files inside this app, on this computer
+//! Koha OfflinePlus for Windows, Mac and Linux. Serves the OfflinePlus app's files inside this app, on this computer
 //! only, and shows it in the app's own window. The library's data is kept by the window itself
 //! (its browser storage, in this user's app data folder), exactly as on the web.
 //! Staff install it, double-click it, and load their KohaPlus file. Nothing else to set up.
@@ -8,12 +8,12 @@
 use offlineplus::Config;
 use std::{net::TcpListener, path::PathBuf};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 use tauri::webview::DownloadEvent;
 
 /// A fixed port keeps the page's address the same between runs, so the data the window saved
@@ -52,9 +52,9 @@ fn main() {
                 .center()
                 // Let the page handle dropped export files itself.
                 .disable_drag_drop_handler();
-            // Windows handles downloads itself (its download bubble); a Mac window needs this.
-            #[cfg(target_os = "macos")]
-            let window = window.on_download(mac_downloads());
+            // Windows handles downloads itself (its download bubble); Mac and Linux need this.
+            #[cfg(not(windows))]
+            let window = window.on_download(downloads());
             window.build()?;
             Ok(())
         })
@@ -62,11 +62,12 @@ fn main() {
         .expect("Koha OfflinePlus could not start");
 }
 
-/// Lets the page's downloads (the transactions file) happen on a Mac: without a handler the Mac
-/// window silently drops them. Files go to the Downloads folder, never overwriting one already
-/// there, and the finished file is shown in Finder so staff can see where it went.
-#[cfg(target_os = "macos")]
-fn mac_downloads() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+/// Lets the page's downloads (the transactions file) happen on Mac and Linux: without a handler
+/// the Mac window silently drops them. Files go to the Downloads folder, never overwriting one
+/// already there, and the folder is then shown (Finder on a Mac, the file manager on Linux) so
+/// staff can see where the file went.
+#[cfg(not(windows))]
+fn downloads() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
     let pending: Arc<Mutex<HashMap<String, PathBuf>>> = Default::default();
     move |_webview, event| {
         match event {
@@ -78,12 +79,24 @@ fn mac_downloads() -> impl Fn(tauri::Webview, DownloadEvent<'_>) -> bool + Send 
                 let path = path.or_else(|| pending.lock().unwrap().remove(url.as_str()));
                 tracing::info!("download finished: {success}, {path:?}");
                 if let (true, Some(path)) = (success, path) {
-                    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
+                    show_in_folder(&path);
                 }
             }
             _ => {}
         }
         true
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn show_in_folder(path: &std::path::Path) {
+    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn show_in_folder(path: &std::path::Path) {
+    if let Some(dir) = path.parent() {
+        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
     }
 }
 

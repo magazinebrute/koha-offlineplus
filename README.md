@@ -14,7 +14,7 @@ Two parts work together:
 - **The Koha plugin** exports a library's patrons and items to a file, and imports the transactions
   recorded while offline.
 - **The OfflinePlus app** loads that file and runs the desk with no connection. Use it in any browser at
-  **https://offlineplus.koha.pro**, or install it on Windows, Mac or Chromebook.
+  **https://offlineplus.koha.pro**, or install it on Windows, Mac, Linux or Chromebook.
 
 ## Features
 
@@ -71,6 +71,12 @@ time you open it macOS says it can't check the app:
 On macOS 14 or older, right-click the app and choose **Open** instead. After the first time it opens
 normally.
 
+**Linux (64-bit Intel/AMD).** On Ubuntu, Debian or Linux Mint, open
+`Koha OfflinePlus_<version>_amd64.deb` from the latest release and click **Install** (or run
+`sudo apt install ./Koha*.deb`). It then appears in the app menu. On any other Linux, use
+`Koha OfflinePlus_<version>_amd64.AppImage`: right-click it, choose **Properties**, turn on
+**Allow executing file as program**, then double-click it. Nothing else to install.
+
 **Chromebook.** Nothing to download.
 
 1. While online, open https://offlineplus.koha.pro in Chrome.
@@ -108,19 +114,22 @@ install steps work in Chrome and Edge on Windows, Mac and Linux.
 |---|---|
 | [plugin/](plugin) | The Koha plugin (Perl). `./build.sh` makes the `.kpz` |
 | [webapp/](webapp) | The app: Svelte UI, a small Rust file server, the container and the Virtualmin recipe. See [webapp/README.md](webapp/README.md) |
-| [webapp/desktop/](webapp/desktop) | The Windows and Mac apps (Tauri). See [webapp/desktop/README.md](webapp/desktop/README.md) |
+| [webapp/desktop/](webapp/desktop) | The Windows, Mac and Linux apps (Tauri). See [webapp/desktop/README.md](webapp/desktop/README.md) |
 | [docs/](docs) | The KohaPlus file format ([format.md](docs/format.md)) and how to translate ([translating.md](docs/translating.md)) |
 | [schemas/](schemas), [examples/](examples) | JSON schemas for both files, and made-up sample data |
 | [brand/](brand) | Logo and app mark |
 
 ## Releasing
 
-Publishing a GitHub release tagged `v*` builds the plugin `.kpz`, the Windows installer and the Mac
-`.dmg` and attaches them to the release, and publishes the container image to
+Publishing a GitHub release tagged `v*` builds the plugin `.kpz`, the Windows installer, the Mac
+`.dmg` and the Linux `.deb` and `.AppImage` and attaches them to the release, and publishes the container image to
 `ghcr.io/magazinebrute/koha-offlineplus`. The hosted site runs on Virtualmin, which pulls from
 Docker Hub (`docker.io/texasman35/koha-offlineplus`), so push the image there after each release
 (see [webapp/README.md](webapp/README.md#build-and-run)). Chromebooks and browsers pick up the new
 version by themselves the next time they open the app while online.
+
+The release's tag sets the version number: tagging `v0.3.2` builds every file as 0.3.2, so nothing
+needs bumping by hand first. To set it in the code too, run `scripts/set-version.sh 0.3.2`.
 
 ## Checking the file format
 

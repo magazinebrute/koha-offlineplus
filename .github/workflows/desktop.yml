@@ -2,6 +2,9 @@ name: desktop
 # Builds the one-click desktop apps:
 #   Windows: Koha OfflinePlus_x.y.z_x64-setup.exe
 #   Mac:     Koha OfflinePlus_x.y.z_universal.dmg (Apple Silicon and Intel Macs)
+#   Linux:   Koha OfflinePlus_x.y.z_amd64.deb and Koha OfflinePlus_x.y.z_amd64.AppImage
+# On a version tag (v1.2.3) the apps are stamped with that version first, so release files
+# always carry the release's number.
 # Every run uploads them as workflow artifacts; branch pushes refresh the desktop-preview
 # pre-release, and version tags attach them to that version's GitHub release.
 on:
@@ -20,6 +23,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Use the release's version number
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
       - name: Build the web UI
         run: cd webapp/ui && npm ci && npm run build
       - name: Build the installer
@@ -38,6 +45,10 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Use the release's version number
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
       - name: Build the web UI
         run: cd webapp/ui && npm ci && npm run build
       # One app for both Apple Silicon and Intel Macs. Settings for the Mac are in
@@ -55,8 +66,36 @@ jobs:
           name: koha-offlineplus-mac-dmg
           path: webapp/desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg
 
+  linux:
+    # The oldest supported Ubuntu, so the AppImage also runs on older Linux systems.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Use the release's version number
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: scripts/set-version.sh "$GITHUB_REF_NAME"
+      - name: Install the Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+      - name: Build the web UI
+        run: cd webapp/ui && npm ci && npm run build
+      # Settings for Linux are in webapp/desktop/tauri.linux.conf.json.
+      - name: Build the .deb and AppImage
+        run: cd webapp/desktop && npm ci && npx tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koha-offlineplus-linux
+          path: |
+            webapp/desktop/target/release/bundle/deb/*.deb
+            webapp/desktop/target/release/bundle/appimage/*.AppImage
+
   publish:
-    needs: [windows, mac]
+    needs: [windows, mac, linux]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -73,6 +112,8 @@ jobs:
           files: |
             apps/*.exe
             apps/*.dmg
+            apps/*.deb
+            apps/*.AppImage
       # Branch pushes refresh one rolling pre-release, so there is always a stable download link.
       - if: startsWith(github.ref, 'refs/heads/')
         name: Update the desktop-preview pre-release
@@ -81,9 +122,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete desktop-preview --yes --cleanup-tag || true
-          gh release create desktop-preview apps/*.exe apps/*.dmg \
+          gh release create desktop-preview apps/*.exe apps/*.dmg apps/*.deb apps/*.AppImage \
             --target "$GITHUB_SHA" --prerelease \
             --title "Desktop apps preview (${GITHUB_REF_NAME})" \
-            --notes "Latest Windows and Mac apps built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Neither is code-signed yet.
+            --notes "Latest Windows, Mac and Linux apps built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). None of them is code-signed yet.
           Windows: if Windows says it protected your PC, click More info, then Run anyway.
-          Mac: open the .dmg and drag the app to Applications. The first time you open it, macOS will say it can't check it: click Done, then go to System Settings > Privacy & Security, scroll down and click Open Anyway."
+          Mac: open the .dmg and drag the app to Applications. The first time you open it, macOS will say it can't check it: click Done, then go to System Settings > Privacy & Security, scroll down and click Open Anyway.
+          Linux: on Ubuntu or Debian, open the .deb to install it. On other Linux systems, use the AppImage: make it executable (right-click > Properties > Allow executing as program), then double-click it."
